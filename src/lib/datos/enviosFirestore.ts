@@ -44,6 +44,7 @@ function aEnvio(id: string, d: DocumentData): Envio {
     numeroEconomico: d.numeroEconomico ?? '',
     lineaTransportista: d.lineaTransportista ?? '',
     bitacoraLegacyId: d.bitacoraLegacyId ?? '',
+    registradoPor: d.registradoPor ?? '',
     createdAtServer: d.createdAtServer?.toDate?.() ?? null,
     vigente: d.vigente === true,
   };
