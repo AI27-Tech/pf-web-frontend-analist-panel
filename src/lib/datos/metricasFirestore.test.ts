@@ -31,7 +31,10 @@ vi.mock('./custodios', () => ({
     Promise.resolve(new Map(uids.filter((u) => u.length > 0).map((u) => [u, `Custodio ${u}`]))),
 }));
 
-import { obtenerMetricasFirestore } from './metricasFirestore';
+import {
+  obtenerMetricasFirestore,
+  obtenerEstadisticasDeEnviosFirestore,
+} from './metricasFirestore';
 
 const periodo = { desde: '2026-09-01', hasta: '2026-09-30' };
 
@@ -446,7 +449,109 @@ describe('obtenerMetricasFirestore (métricas preagregadas, P2)', () => {
     expect(m.porCustodio.map((c) => c.uid).sort()).toEqual(['c-hoy', 'c-viejo']);
     // 3 capturas del agregado + 1 del día actual, en la misma hora 09.
     expect(m.graficas.capturasPorHora.find((p) => p.etiqueta === '09h')?.valor).toBe(4);
-    // El día actual aporta su reporte al registro por seguimiento.
+    // El día actual aporta su reporte al registro por seguimiento y su conteo real de
+    // medios al ranking por custodio (2 fotos del reporte de hoy).
     expect(m.porViaje).toHaveLength(1);
+    expect(m.porCustodio.find((c) => c.uid === 'c-hoy')).toEqual({
+      uid: 'c-hoy',
+      nombre: 'Custodio c-hoy',
+      viajes: 1,
+      fotos: 2,
+      audios: 0,
+    });
+  });
+});
+
+describe('obtenerEstadisticasDeEnviosFirestore (tab Envíos, lectura ligera)', () => {
+  // `hoy` fijado al 2026-09-10 en zona de México (12:00 MX = 18:00 UTC).
+  const instanteHoy = new Date('2026-09-10T18:00:00Z');
+
+  it('suma los agregados del rango cerrado con el día actual y excluye «Sin envío»', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(instanteHoy);
+
+    // Lectura 1: métricas diarias del rango cerrado (hasta ayer).
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        {
+          fecha: '2026-09-09',
+          porEnvio: {
+            'S-100': { reportes: 3, validaciones: 12 },
+            'Sin envío': { reportes: 1, validaciones: 2 },
+            SIN_ENVIO: { reportes: 5, validaciones: 9 },
+          },
+        },
+      ]),
+    );
+    // Lectura 2: reportes del día actual.
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        reporte({
+          fechaLocal: '2026-09-10',
+          shipmentId: 'S-100',
+          resumenMedios: { fotos: 2, audios: 1 },
+        }),
+        reporte({ fechaLocal: '2026-09-10', shipmentId: 'S-100', ciclo: 'DESCARTADO' }),
+        reporte({ fechaLocal: '2026-09-10' }),
+      ]),
+    );
+
+    const resultado = await obtenerEstadisticasDeEnviosFirestore({
+      desde: '2026-09-01',
+      hasta: '2026-09-10',
+    });
+    vi.useRealTimers();
+
+    expect(resultado.recortado).toBe(false);
+    expect(resultado.envios).toEqual([{ shipmentId: 'S-100', seguimientos: 4, validaciones: 15 }]);
+  });
+
+  it('cae a la lectura directa del periodo cuando las métricas diarias fallan', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(instanteHoy);
+
+    getDocsMock.mockRejectedValueOnce(new Error('índice ausente'));
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        reporte({
+          fechaLocal: '2026-09-05',
+          shipmentId: 'S-200',
+          resumenMedios: { fotos: 1, audios: 0 },
+        }),
+      ]),
+    );
+
+    const resultado = await obtenerEstadisticasDeEnviosFirestore({
+      desde: '2026-09-01',
+      hasta: '2026-09-10',
+    });
+    vi.useRealTimers();
+
+    expect(resultado.recortado).toBe(false);
+    expect(resultado.envios).toEqual([{ shipmentId: 'S-200', seguimientos: 1, validaciones: 1 }]);
+  });
+
+  it('un rango de solo hoy no lee métricas diarias', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(instanteHoy);
+
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        reporte({
+          fechaLocal: '2026-09-10',
+          shipmentId: 'S-300',
+          resumenMedios: { fotos: 1, audios: 1 },
+        }),
+      ]),
+    );
+
+    const resultado = await obtenerEstadisticasDeEnviosFirestore({
+      desde: '2026-09-10',
+      hasta: '2026-09-10',
+    });
+    vi.useRealTimers();
+
+    expect(getDocsMock).toHaveBeenCalledTimes(1);
+    expect(resultado.envios).toEqual([{ shipmentId: 'S-300', seguimientos: 1, validaciones: 2 }]);
   });
 });

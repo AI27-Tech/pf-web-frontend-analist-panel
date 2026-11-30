@@ -10,13 +10,20 @@
 
 import { folioDePeriodo } from './metricas';
 import type {
+  EstadisticasEnviosPeriodo,
   EstadisticasReporte,
   GraficasReporte,
   Metricas,
   PuntoCategoria,
   PuntoSerie,
 } from './metricas';
-import type { EstadisticaCustodio, EstadisticaUnidad, FilaViaje, Viaje } from './tipos';
+import type {
+  EstadisticaCustodio,
+  EstadisticaEnvio,
+  EstadisticaUnidad,
+  FilaViaje,
+  Viaje,
+} from './tipos';
 import { viajesEstaticos } from './viajesMock';
 import type { RangoFechas } from '@/lib/formato/fechas';
 
@@ -259,4 +266,24 @@ export function obtenerMetricasMock(periodo: RangoFechas): Promise<Metricas> {
     porViaje: porViaje(periodo),
     porUnidad: porUnidad(periodo),
   });
+}
+
+export function obtenerEstadisticasDeEnviosMock(
+  periodo: RangoFechas,
+): Promise<EstadisticasEnviosPeriodo> {
+  // Mismo criterio que la rama real y que `agregadosEnvios.estadisticasDeEnvios`:
+  // los descartados no cuentan y las validaciones son fotos más audios.
+  const porShipment = new Map<string, EstadisticaEnvio>();
+  for (const viaje of porViaje(periodo)) {
+    if (viaje.ciclo === 'DESCARTADO' || !viaje.shipmentId) continue;
+    const entrada = porShipment.get(viaje.shipmentId) ?? {
+      shipmentId: viaje.shipmentId,
+      seguimientos: 0,
+      validaciones: 0,
+    };
+    entrada.seguimientos += 1;
+    entrada.validaciones += viaje.fotos + viaje.audios;
+    porShipment.set(viaje.shipmentId, entrada);
+  }
+  return Promise.resolve({ envios: [...porShipment.values()], recortado: false });
 }

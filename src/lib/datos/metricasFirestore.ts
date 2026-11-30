@@ -45,7 +45,7 @@ import type {
   PuntoCategoria,
   PuntoSerie,
 } from './metricas';
-import type { EstadisticaCustodio, EstadisticaUnidad, FilaViaje } from './tipos';
+import type { EstadisticaCustodio, EstadisticaEnvio, EstadisticaUnidad, FilaViaje } from './tipos';
 import { conteoDeMedios } from './viajesFirestore';
 import type { RangoFechas } from '@/lib/formato/fechas';
 
@@ -472,8 +472,8 @@ function porCustodioDeAgregados(
   }
   for (const r of reportesHoy) {
     if (r.custodioUid === '') continue;
-    const { fotos, audios } = conteoDeMedios(r);
-    acumular(r.custodioUid, { reportes: 1, fotos, audios });
+    // `ReporteLite` ya trae el conteo derivado por `aReporteLite`.
+    acumular(r.custodioUid, { reportes: 1, fotos: r.fotos, audios: r.audios });
   }
   return [...porUid.values()].sort((a, b) => b.fotos + b.audios - (a.fotos + a.audios));
 }
@@ -654,4 +654,93 @@ export async function obtenerMetricasFirestore(
     porViaje: agruparPorViaje(reportesA.datos, nombres),
     porUnidad,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Estadísticas de envíos para la tab «Envíos»: la misma idea que el resto de
+// las secciones preagregadas, pero sin leer el periodo completo directo. Los
+// días cerrados salen de `metricas_diarias.porEnvio` y solo el día actual (aún
+// sin consolidar) se lee directo, con la lectura acotada de un solo día.
+// ---------------------------------------------------------------------------
+
+/** Estadísticas por envío del periodo, para la lista de la tab «Envíos». */
+export interface EstadisticasEnviosPeriodo {
+  envios: EstadisticaEnvio[];
+  /** `true` cuando la única lectura directa (el día actual) se recortó por el tope. */
+  recortado: boolean;
+}
+
+/** Suma los envíos de una tanda de reportes lite sobre el mapa acumulador. */
+function acumularEnviosDeReportes(
+  reportes: ReporteLite[],
+  porEnvio: Map<string, EstadisticaEnvio>,
+): void {
+  for (const r of reportes) {
+    if (r.ciclo === 'DESCARTADO' || !r.shipmentId) continue;
+    // `ReporteLite` ya trae el conteo derivado por `aReporteLite`; no se vuelve a llamar
+    // `conteoDeMedios`, que espera el documento crudo.
+    const entrada = porEnvio.get(r.shipmentId) ?? {
+      shipmentId: r.shipmentId,
+      seguimientos: 0,
+      validaciones: 0,
+    };
+    entrada.seguimientos += 1;
+    entrada.validaciones += r.fotos + r.audios;
+    porEnvio.set(r.shipmentId, entrada);
+  }
+}
+
+export async function obtenerEstadisticasDeEnviosFirestore(
+  periodo: RangoFechas,
+): Promise<EstadisticasEnviosPeriodo> {
+  const clienteId = await alcanceLectura();
+  const hoy = fechaLocalMX(new Date());
+  const ayer = diaAnteriorMX();
+  const hastaAgregados = periodo.hasta <= ayer ? periodo.hasta : ayer;
+  const hayDiasAgregados = hastaAgregados >= periodo.desde;
+
+  const porEnvio = new Map<string, EstadisticaEnvio>();
+
+  // Días cerrados desde los agregados. Un fallo de lectura (índice sin desplegar,
+  // colección ausente) cae a la lectura directa del periodo completo, como el dashboard.
+  let recortado = false;
+  try {
+    if (hayDiasAgregados) {
+      const agregados = await traerMetricasDiarias(periodo.desde, hastaAgregados, clienteId);
+      for (const a of agregados) {
+        for (const [shipmentId, e] of Object.entries(a.porEnvio)) {
+          // Los reportes sin vínculo no son un envío real: se excluyen en sus dos formas
+          // conocidas (el rótulo del panel y la clave de la consolidación diaria).
+          if (shipmentId === 'Sin envío' || shipmentId === 'SIN_ENVIO') continue;
+          const entrada = porEnvio.get(shipmentId) ?? {
+            shipmentId,
+            seguimientos: 0,
+            validaciones: 0,
+          };
+          entrada.seguimientos += e.reportes;
+          entrada.validaciones += e.validaciones;
+          porEnvio.set(shipmentId, entrada);
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(
+      '[Métricas] No se pudieron leer las métricas diarias; se usa la lectura directa.',
+      error,
+    );
+    const reportesA = await traerReportes(periodo, clienteId);
+    recortado = reportesA.recortado;
+    acumularEnviosDeReportes(reportesA.datos, porEnvio);
+    return { envios: [...porEnvio.values()], recortado };
+  }
+
+  // Día actual: lectura directa acotada a un solo día.
+  const hoyEnRango = hoy >= periodo.desde && hoy <= periodo.hasta;
+  if (hoyEnRango) {
+    const reportesHoy = await traerReportes({ desde: hoy, hasta: hoy }, clienteId);
+    recortado = reportesHoy.recortado;
+    acumularEnviosDeReportes(reportesHoy.datos, porEnvio);
+  }
+
+  return { envios: [...porEnvio.values()], recortado };
 }

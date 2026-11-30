@@ -30,7 +30,7 @@ describe('filasDeEnvios', () => {
   it('cruza cada envío con sus conteos del periodo y completa con cero al que no tiene actividad', () => {
     const envios = [envio({ shipmentId: 'S-100' }), envio({ shipmentId: 'S-101' })];
 
-    expect(filasDeEnvios(envios, [estadistica('S-100', 2, 4)], RANGO, '')).toEqual([
+    expect(filasDeEnvios(envios, [estadistica('S-100', 2, 4)], RANGO, {})).toEqual([
       { envio: envios[0], seguimientos: 2, validaciones: 4 },
       { envio: envios[1], seguimientos: 0, validaciones: 0 },
     ]);
@@ -43,40 +43,47 @@ describe('filasDeEnvios', () => {
     });
     const dentro = envio({ shipmentId: 'S-103' });
 
-    expect(filasDeEnvios([fuera, dentro], [], RANGO, '')).toHaveLength(1);
-    expect(filasDeEnvios([fuera, dentro], [], RANGO, '')[0]?.envio.shipmentId).toBe('S-103');
+    expect(filasDeEnvios([fuera, dentro], [], RANGO, {})).toHaveLength(1);
+    expect(filasDeEnvios([fuera, dentro], [], RANGO, {})[0]?.envio.shipmentId).toBe('S-103');
   });
 
   it('un envío sin hora de registro aparece en cualquier periodo', () => {
     const sinFecha = envio({ shipmentId: 'S-104', createdAtServer: null });
 
-    expect(filasDeEnvios([sinFecha], [], RANGO, '')).toHaveLength(1);
+    expect(filasDeEnvios([sinFecha], [], RANGO, {})).toHaveLength(1);
   });
 
-  it('busca sin acentos ni mayúsculas sobre shipment y transportista, no sobre económico ni registrante', () => {
+  it('aplica los criterios exactos de Shipment ID y transportista, combinados con AND', () => {
     const envios = [
-      envio({
-        shipmentId: 'S-100',
-        numeroEconomico: '042',
-        registradoPor: 'checklist@ai27.com',
-        lineaTransportista: 'Transportes Del Norte',
-      }),
-      envio({
-        shipmentId: 'S-210',
-        numeroEconomico: '971',
-        registradoPor: 'otro@ejemplo.mx',
-        lineaTransportista: 'Otra Linea',
-      }),
+      envio({ shipmentId: 'S-100', lineaTransportista: 'Transportes Del Norte' }),
+      envio({ shipmentId: 'S-210', lineaTransportista: 'Otra Linea' }),
+      envio({ shipmentId: 'S-310', lineaTransportista: 'Transportes Del Norte' }),
     ];
 
-    const porTexto = (texto: string) =>
-      filasDeEnvios(envios, [], RANGO, texto).map((f) => f.envio.shipmentId);
+    const porCriterios = (criterios: Parameters<typeof filasDeEnvios>[3]) =>
+      filasDeEnvios(envios, [], RANGO, criterios).map((f) => f.envio.shipmentId);
 
-    expect(porTexto('s-100')).toEqual(['S-100']);
-    expect(porTexto('norte')).toEqual(['S-100']);
-    expect(porTexto('042')).toEqual([]);
-    expect(porTexto('ai27')).toEqual([]);
-    expect(porTexto('no existe')).toEqual([]);
+    expect(porCriterios({})).toEqual(['S-100', 'S-210', 'S-310']);
+    expect(porCriterios({ shipmentId: 'S-100' })).toEqual(['S-100']);
+    expect(porCriterios({ lineaTransportista: 'Transportes Del Norte' })).toEqual([
+      'S-100',
+      'S-310',
+    ]);
+    expect(
+      porCriterios({ shipmentId: 'S-210', lineaTransportista: 'Transportes Del Norte' }),
+    ).toEqual([]);
+    expect(porCriterios({ shipmentId: 'no existe' })).toEqual([]);
+  });
+
+  it('igualiza variantes de transportista con espacios al borde', () => {
+    const conEspacio = envio({ shipmentId: 'S-400', lineaTransportista: 'SUPERTRACK ' });
+    const limpia = envio({ shipmentId: 'S-401', lineaTransportista: 'SUPERTRACK' });
+
+    expect(
+      filasDeEnvios([conEspacio, limpia], [], RANGO, { lineaTransportista: 'SUPERTRACK' }).map(
+        (f) => f.envio.shipmentId,
+      ),
+    ).toEqual(['S-400', 'S-401']);
   });
 
   it('conserva el orden en que llegan los envíos', () => {
@@ -90,7 +97,7 @@ describe('filasDeEnvios', () => {
     });
 
     expect(
-      filasDeEnvios([reciente, antigua], [], RANGO, '').map((f) => f.envio.shipmentId),
+      filasDeEnvios([reciente, antigua], [], RANGO, {}).map((f) => f.envio.shipmentId),
     ).toEqual(['S-106', 'S-107']);
   });
 });
