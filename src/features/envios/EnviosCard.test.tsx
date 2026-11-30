@@ -24,23 +24,24 @@ function fila(parcial: Partial<FilaEnvio['envio']> = {}): FilaEnvio {
 }
 
 describe('EnviosCard', () => {
-  it('muestra económico, Shipment ID, registrante y conteos del periodo', () => {
+  it('muestra Shipment ID, transportista, registrante y conteos; sin el económico', () => {
     render(<EnviosCard fila={fila()} onAbrir={vi.fn()} />);
 
-    expect(screen.getByText('042')).toBeInTheDocument();
     expect(screen.getByText('S-100')).toBeInTheDocument();
+    expect(screen.getByText('LT')).toBeInTheDocument();
     expect(screen.getByText('checklist@ai27.com')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
     expect(screen.getByText(/seguimientos/)).toBeInTheDocument();
     expect(screen.getByText(/validaciones/)).toBeInTheDocument();
+    expect(screen.queryByText('042')).toBeNull();
   });
 
   it('abre el envío al hacer clic', async () => {
     const onAbrir = vi.fn();
     render(<EnviosCard fila={fila()} onAbrir={onAbrir} />);
 
-    await userEvent.click(screen.getByText('042'));
+    await userEvent.click(screen.getByText('S-100'));
     expect(onAbrir).toHaveBeenCalledWith('S-100');
   });
 

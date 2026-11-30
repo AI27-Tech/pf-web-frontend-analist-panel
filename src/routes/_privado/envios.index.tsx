@@ -20,8 +20,8 @@ export const Route = createFileRoute('/_privado/envios/')({
 function Pantalla_Envios() {
   const navigate = useNavigate();
 
-  // El periodo inicial es «Este mes».
-  const [periodo, setPeriodo] = useState<SeleccionPeriodo>({ atajo: 'mes' });
+  // El periodo inicial es «Hoy», igual que el selector del reporte.
+  const [periodo, setPeriodo] = useState<SeleccionPeriodo>({ atajo: 'hoy' });
   const [texto, setTexto] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -66,8 +66,11 @@ function Pantalla_Envios() {
     [filas, page, pageSize],
   );
 
-  function manejarRango(desde: string, hasta: string) {
-    setPeriodo({ atajo: 'rango', desde, hasta });
+  function manejarSeleccion(seleccion: SeleccionPeriodo) {
+    // Cambiar de periodo limpia el texto: un criterio del periodo anterior puede no
+    // aplicar al nuevo (mismo comportamiento del reporte).
+    setPeriodo(seleccion);
+    setTexto('');
     setPage(1);
   }
 
@@ -77,7 +80,7 @@ function Pantalla_Envios() {
   }
 
   function limpiarFiltros() {
-    setPeriodo({ atajo: 'mes' });
+    setPeriodo({ atajo: 'hoy' });
     setTexto('');
     setPage(1);
   }
@@ -87,12 +90,10 @@ function Pantalla_Envios() {
       <EncabezadoPagina titulo="Envíos" />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:overflow-visible sm:px-8 sm:py-6">
         <EnviosFilters
-          desde={rango.desde}
-          hasta={rango.hasta}
+          seleccion={periodo}
           texto={texto}
-          onRangoChange={manejarRango}
+          onSeleccionChange={manejarSeleccion}
           onTextoChange={manejarTexto}
-          onLimpiar={limpiarFiltros}
         />
         {consultaMetricas.data && (
           <AvisoCobertura cobertura={consultaMetricas.data.cobertura} alcance="envios" />
