@@ -212,6 +212,8 @@ export interface Envio {
   numeroEconomico: string;
   lineaTransportista: string;
   bitacoraLegacyId: string;
+  /** Correo del perfil Checklist que registró el envío. Vacío en envíos anteriores al campo. */
+  registradoPor: string;
   createdAtServer: Date | null;
   vigente: boolean;
 }

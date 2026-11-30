@@ -264,12 +264,13 @@ describe('CSV de envíos del periodo', () => {
       numeroEconomico: '042',
       lineaTransportista: 'LT',
       bitacoraLegacyId: 'AB0000001',
+      registradoPor: 'checklist@colgate.mx',
       createdAtServer: null,
       vigente: false,
     },
   ];
 
-  it('arma una fila por envío con las cinco columnas, con la hora de inicio resuelta', () => {
+  it('arma una fila por envío con las seis columnas, con la hora de inicio resuelta', () => {
     const conHora: Envio = {
       ...envios[0]!,
       createdAtServer: new Date('2026-11-26T17:55:00-06:00'),
@@ -283,27 +284,27 @@ describe('CSV de envíos del periodo', () => {
     );
 
     expect(lineas(enviosPeriodoACsv(filas))).toEqual([
-      'Envio ID,Hora de inicio,Numero economico,Cantidad de seguimientos,Total de validaciones',
-      'S-100,2026-11-26 17:55,042,2,4',
-      'Sin envío,,,1,3',
+      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones',
+      'S-100,2026-11-26 17:55,042,checklist@colgate.mx,2,4',
+      'Sin envío,,,,1,3',
     ]);
   });
 
-  it('un envío sin documento queda con hora y económico vacíos', () => {
+  it('un envío sin documento queda con hora, económico y registrante vacíos', () => {
     const filas = filasCsvDeEnvios(
       [{ shipmentId: 'S-999', seguimientos: 1, validaciones: 0 }],
       envios,
     );
 
     expect(lineas(enviosPeriodoACsv(filas))).toEqual([
-      'Envio ID,Hora de inicio,Numero economico,Cantidad de seguimientos,Total de validaciones',
-      'S-999,,,1,0',
+      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones',
+      'S-999,,,,1,0',
     ]);
   });
 
   it('lista vacía devuelve sólo los encabezados', () => {
     expect(lineas(enviosPeriodoACsv([]))).toEqual([
-      'Envio ID,Hora de inicio,Numero economico,Cantidad de seguimientos,Total de validaciones',
+      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones',
     ]);
   });
 });

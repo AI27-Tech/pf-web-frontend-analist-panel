@@ -2,6 +2,18 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:11:30 — El envío muestra quién lo registró
+
+**Resumen:** el tipo `Envio` gana `registradoPor` (correo del perfil Checklist que dio de alta el envío, escrito por la función `registrarEnvio` de `pf-infra-firebase`). La tarjeta del envío lo muestra y el CSV «Envíos del periodo» suma la columna «Registrado por». Envíos anteriores al campo quedan vacíos.
+
+**Cambios:**
+
+- `lib/datos/tipos.ts` y `lib/datos/enviosFirestore.ts`: campo `registradoPor` en el tipo y el mapeo (`''` cuando el documento no lo trae).
+- `features/reporte/VistaEnvio.tsx`: fila «Registrado por» en la cabecera del envío.
+- `features/reporte/reportesCsv.ts` y `ReportesModal.tsx`: columna «Registrado por» en el CSV de envíos y descripción actualizada.
+- Fixtures y pruebas: `enviosMock.ts`, `envios.test.ts` y `reportesCsv.test.ts` con el campo.
+- **Verificación:** 259 pruebas en 28 archivos, 0 fallos; typecheck verde.
+
 ## 2026:11:27 — Tablero con métricas preagregadas (P2 de rendimiento)
 
 **Resumen:** el tablero deriva rankings, gráficas y tablas de `metricas_diarias` para los días consolidados y solo lee directo el día actual (aún sin consolidar) y el registro por seguimiento. Sin agregados disponibles, cae a la lectura directa de siempre con su aviso de recorte. La lectura grande de medios del periodo desaparece de Sistema.

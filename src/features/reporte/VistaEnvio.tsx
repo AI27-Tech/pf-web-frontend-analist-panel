@@ -82,6 +82,10 @@ export function VistaEnvio({ shipmentId }: VistaEnvioProps) {
             <dt className="text-text-muted">Cliente</dt>
             <dd className="text-text">{vista.envio.clienteId}</dd>
           </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-text-muted">Registrado por</dt>
+            <dd className="text-text">{vista.envio.registradoPor || '—'}</dd>
+          </div>
         </dl>
       </section>
 

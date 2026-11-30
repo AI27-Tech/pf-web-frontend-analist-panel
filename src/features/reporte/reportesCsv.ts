@@ -358,6 +358,7 @@ const ENCABEZADOS_ENVIOS = [
   'Envio ID',
   'Hora de inicio',
   'Numero economico',
+  'Registrado por',
   'Cantidad de seguimientos',
   'Total de validaciones',
 ] as const;
@@ -368,6 +369,8 @@ export interface FilaCsvEnvio {
   /** Hora del alta del envío en zona de México, `YYYY-MM-DD HH:mm`, o vacía si no hay. */
   horaInicio: string;
   numeroEconomico: string;
+  /** Correo del Checklist que registró el envío, o vacío si no se conoce. */
+  registradoPor: string;
   seguimientos: number;
   validaciones: number;
 }
@@ -389,9 +392,9 @@ function formatoHoraInicio(fecha: Date | null): string {
 
 /**
  * Cruza las estadísticas de envíos del periodo con los documentos de `envios` para
- * resolver el número económico y la hora de inicio. La fila «Sin envío» lleva el
- * económico y la hora vacíos: no es un envío. Un envío sin documento (borrado después
- * del periodo) queda con ambos vacíos.
+ * resolver el número económico, la hora de inicio y quién lo registró. La fila «Sin
+ * envío» lleva los tres vacíos: no es un envío. Un envío sin documento (borrado después
+ * del periodo) queda con los tres vacíos.
  */
 export function filasCsvDeEnvios(
   estadisticas: EstadisticaEnvio[],
@@ -403,6 +406,7 @@ export function filasCsvDeEnvios(
       {
         numeroEconomico: envio.numeroEconomico,
         horaInicio: formatoHoraInicio(envio.createdAtServer),
+        registradoPor: envio.registradoPor,
       },
     ]),
   );
@@ -412,6 +416,7 @@ export function filasCsvDeEnvios(
       envioId: e.shipmentId,
       horaInicio: doc?.horaInicio ?? '',
       numeroEconomico: doc?.numeroEconomico ?? '',
+      registradoPor: doc?.registradoPor ?? '',
       seguimientos: e.seguimientos,
       validaciones: e.validaciones,
     };
@@ -422,6 +427,13 @@ export function filasCsvDeEnvios(
 export function enviosPeriodoACsv(filas: FilaCsvEnvio[]): string {
   return tablaACsv(
     ENCABEZADOS_ENVIOS,
-    filas.map((f) => [f.envioId, f.horaInicio, f.numeroEconomico, f.seguimientos, f.validaciones]),
+    filas.map((f) => [
+      f.envioId,
+      f.horaInicio,
+      f.numeroEconomico,
+      f.registradoPor,
+      f.seguimientos,
+      f.validaciones,
+    ]),
   );
 }
