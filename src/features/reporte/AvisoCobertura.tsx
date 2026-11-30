@@ -12,12 +12,13 @@ const enteros = new Intl.NumberFormat('es-MX');
  * El texto depende de la pantalla (`alcance`), porque cada una muestra cosas distintas:
  *  - `reporte`: tarjetas, tablas y rankings, que salen de los viajes. No lee `medios`.
  *  - `sistema`: la gráfica de descartes (viajes) y las de hora y GB (archivos).
+ *  - `envios`: los conteos por envío, que salen del registro por viaje del periodo.
  *
  * No muestra nada si la lectura está completa.
  */
 export interface AvisoCoberturaProps {
   cobertura: CoberturaMetricas;
-  alcance: 'reporte' | 'sistema';
+  alcance: 'reporte' | 'sistema' | 'envios';
 }
 
 export function AvisoCobertura({ cobertura, alcance }: AvisoCoberturaProps) {
@@ -28,7 +29,9 @@ export function AvisoCobertura({ cobertura, alcance }: AvisoCoberturaProps) {
     mensajes.push(
       alcance === 'reporte'
         ? `El registro por seguimiento tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}): la tabla cubre los más recientes y puede estar incompleta. Las tarjetas, los rankings y las gráficas son exactos porque salen de conteos del servidor y de las métricas diarias. Prueba con un periodo más corto.`
-        : `El periodo tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}). La gráfica de descartes cubre los más recientes y puede estar incompleta.`,
+        : alcance === 'envios'
+          ? `El periodo tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}): los conteos por envío cubren los más recientes y pueden estar incompletos. Prueba con un periodo más corto.`
+          : `El periodo tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}). La gráfica de descartes cubre los más recientes y puede estar incompleta.`,
     );
   }
   if (alcance === 'sistema' && cobertura.mediosRecortados) {

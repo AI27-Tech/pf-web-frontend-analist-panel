@@ -9,8 +9,8 @@ import { RegistrosRecientes } from './RegistrosRecientes';
 const TOPE_RECIENTES = 10;
 
 /**
- * Sección «Envíos» de Checklist (Echo 06): formulario de alta a la izquierda y, a la
- * derecha, lo que esta sesión ya registró.
+ * Sección «Registrar envío» de Checklist (Echo 06): formulario de alta a la izquierda y,
+ * a la derecha, lo que esta sesión ya registró.
  */
 export function EnviosSection() {
   const [recientes, setRecientes] = useState<readonly EnvioRegistrado[]>([]);
@@ -21,7 +21,7 @@ export function EnviosSection() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Envíos" />
+      <EncabezadoPagina titulo="Registrar envío" />
       <div className="grid gap-8 px-4 py-4 sm:px-8 sm:py-6 lg:grid-cols-2">
         <section className="flex min-w-0 flex-col gap-4" aria-labelledby="titulo-datos-checklist">
           <div className="flex items-center gap-2">
