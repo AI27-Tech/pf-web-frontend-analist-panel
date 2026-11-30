@@ -16,6 +16,9 @@ import type { ResultadoRegistro } from './registroEnvios';
 /** Respuesta simulada de `listarNumerosEconomicos()`. */
 const NUMEROS_ECONOMICOS = ['001', '037', '042'];
 
+/** Respuesta simulada de `listarLineasTransportistas()`. */
+const LINEAS_TRANSPORTISTAS = ['SUPERTRACK', 'TRANSPORTADORA CONDOR', 'Transportes del Norte'];
+
 /** Envíos «persistidos» durante esta sesión del navegador, por Shipment ID. */
 const registrados = new Map<string, DatosEnvio>();
 
@@ -33,6 +36,12 @@ export async function listarNumerosEconomicosMock(): Promise<string[]> {
   await pausa(PAUSA_MS / 2);
   if (!hayRed()) throw new Error('Sin conexión');
   return limpiarNumerosEconomicos(NUMEROS_ECONOMICOS);
+}
+
+export async function listarLineasTransportistasMock(): Promise<string[]> {
+  await pausa(PAUSA_MS / 2);
+  if (!hayRed()) throw new Error('Sin conexión');
+  return LINEAS_TRANSPORTISTAS;
 }
 
 export async function registrarEnvioMock(datos: DatosEnvio): Promise<ResultadoRegistro> {

@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   LONGITUD_BITACORA,
   LONGITUD_SHIPMENT_ID,
-  TOPE_LINEA_TRANSPORTISTA,
   normalizarBitacora,
   normalizarShipmentId,
   validarEnvio,
@@ -13,11 +12,13 @@ import {
   type DatosEnvio,
 } from '@/lib/datos/reglasEnvio';
 import {
+  listarLineasTransportistas,
   listarNumerosEconomicos,
   registrarEnvio,
   type CausaFalloRegistro,
   type EnvioRegistrado,
 } from '@/lib/datos/registroEnvios';
+import { LineaTransportistaCombobox } from './LineaTransportistaCombobox';
 import { NumeroEconomicoCombobox } from './NumeroEconomicoCombobox';
 
 const VACIO: DatosEnvio = {
@@ -108,6 +109,19 @@ export function FormularioEnvio({
   });
   const opciones = useMemo(() => numerosQuery.data ?? [], [numerosQuery.data]);
 
+  // Las transportistas ya usadas sugieren la opción correcta y bajan los errores de
+  // captura; una nueva se escribe igual que antes.
+  const transportistasQuery = useQuery({
+    queryKey: ['envios', 'lineas-transportistas'],
+    queryFn: listarLineasTransportistas,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const opcionesTransportistas = useMemo(
+    () => transportistasQuery.data ?? [],
+    [transportistasQuery.data],
+  );
+
   const errores = validarEnvio(datos);
   const valido = Object.keys(errores).length === 0;
   const errorVisible = (campo: CampoEnvio) => (tocados.has(campo) ? errores[campo] : undefined);
@@ -159,6 +173,11 @@ export function FormularioEnvio({
     numerosQuery.isSuccess &&
     datos.numeroEconomico !== '' &&
     !opciones.includes(datos.numeroEconomico);
+  const sinTransportistas = transportistasQuery.isError;
+  const transportistaNueva =
+    transportistasQuery.isSuccess &&
+    datos.lineaTransportista !== '' &&
+    !opcionesTransportistas.includes(datos.lineaTransportista);
 
   return (
     <Card variant="outlined">
@@ -188,17 +207,28 @@ export function FormularioEnvio({
             />
           </FormField>
 
-          <FormField label="Línea transportista" error={errorVisible('lineaTransportista')}>
-            <Input
-              type="text"
-              autoComplete="off"
-              placeholder="Transportes del Norte S.A. de C.V."
-              maxLength={TOPE_LINEA_TRANSPORTISTA}
+          <FormField
+            label="Línea transportista"
+            error={errorVisible('lineaTransportista')}
+            helpText={
+              transportistaNueva
+                ? `«${datos.lineaTransportista}» no está en la lista: se registrará tal como la escribiste.`
+                : sinTransportistas
+                  ? 'No pudimos cargar la lista. Escribe la línea transportista.'
+                  : 'Elige una de las que ya conocemos o escribe una nueva.'
+            }
+          >
+            <LineaTransportistaCombobox
               value={datos.lineaTransportista}
-              state={errorVisible('lineaTransportista') ? 'error' : undefined}
-              disabled={enviando}
-              onChange={(e) => editar('lineaTransportista', e.target.value)}
+              onChange={(valor) => editar('lineaTransportista', valor)}
               onBlur={() => marcarTocado('lineaTransportista')}
+              opciones={opcionesTransportistas}
+              disabled={enviando}
+              placeholder={
+                transportistasQuery.isPending
+                  ? 'Cargando líneas transportistas…'
+                  : 'Busca o escribe una línea transportista'
+              }
             />
           </FormField>
 

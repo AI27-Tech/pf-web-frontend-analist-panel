@@ -31,6 +31,7 @@ import type { CausaFalloRegistro, ResultadoRegistro } from './registroEnvios';
 
 const FUNCION_ALTA = 'registrarEnvio';
 const FUNCION_LISTA = 'listarNumerosEconomicos';
+const FUNCION_LISTA_TRANSPORTISTAS = 'listarLineasTransportistas';
 
 /** Código de error del callable → causa de dominio. Lo que no está aquí es `desconocida`. */
 const CAUSA_POR_CODIGO: Record<string, CausaFalloRegistro> = {
@@ -99,4 +100,18 @@ export async function listarNumerosEconomicosFirebase(): Promise<string[]> {
   const lista = httpsCallable<void, { numerosEconomicos?: unknown }>(funciones, FUNCION_LISTA);
   const { data } = await lista();
   return limpiarNumerosEconomicos(data?.numerosEconomicos);
+}
+
+/** Líneas transportistas que la empresa ya usó en envíos. Lanza si la función falla. */
+export async function listarLineasTransportistasFirebase(): Promise<string[]> {
+  const lista = httpsCallable<void, { lineasTransportistas?: unknown }>(
+    funciones,
+    FUNCION_LISTA_TRANSPORTISTAS,
+  );
+  const { data } = await lista();
+  if (!Array.isArray(data?.lineasTransportistas)) return [];
+  return data.lineasTransportistas
+    .filter((linea): linea is string => typeof linea === 'string')
+    .map((linea) => linea.trim())
+    .filter((linea) => linea !== '');
 }
