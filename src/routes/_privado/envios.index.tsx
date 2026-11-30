@@ -11,7 +11,7 @@ import { AvisoCobertura } from '@/features/reporte/AvisoCobertura';
 import { estadisticasDeEnvios } from '@/features/reporte/agregadosEnvios';
 import { EnviosFilters } from '@/features/envios/EnviosFilters';
 import { EnviosList } from '@/features/envios/EnviosList';
-import { filasDeEnvios } from '@/features/envios/filasEnvios';
+import { filasDeEnvios, type CriteriosEnvio } from '@/features/envios/filasEnvios';
 
 export const Route = createFileRoute('/_privado/envios/')({
   component: Pantalla_Envios,
@@ -20,9 +20,9 @@ export const Route = createFileRoute('/_privado/envios/')({
 function Pantalla_Envios() {
   const navigate = useNavigate();
 
-  // El periodo inicial es «Hoy», igual que el selector del reporte.
+  // El periodo inicial es «Hoy» y los criterios de los selectores van vacíos.
   const [periodo, setPeriodo] = useState<SeleccionPeriodo>({ atajo: 'hoy' });
-  const [texto, setTexto] = useState('');
+  const [criterios, setCriterios] = useState<CriteriosEnvio>({});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -50,15 +50,28 @@ function Pantalla_Envios() {
         ? 'error'
         : 'listo';
 
+  const estadisticas = useMemo(
+    () => (consultaMetricas.data ? estadisticasDeEnvios(consultaMetricas.data.porViaje) : []),
+    [consultaMetricas.data],
+  );
+
   const filas = useMemo(() => {
-    if (!consultaMetricas.data || !consultaEnvios.data) return [];
-    return filasDeEnvios(
-      consultaEnvios.data,
-      estadisticasDeEnvios(consultaMetricas.data.porViaje),
-      rango,
-      texto,
-    );
-  }, [consultaMetricas.data, consultaEnvios.data, rango, texto]);
+    if (!consultaEnvios.data) return [];
+    return filasDeEnvios(consultaEnvios.data, estadisticas, rango, criterios);
+  }, [consultaEnvios.data, estadisticas, rango, criterios]);
+
+  // Opciones de los selectores: los valores del periodo SIN los criterios de selección,
+  // para no perder opciones al aplicar un filtro (igual que Seguimientos).
+  const opciones = useMemo(() => {
+    if (!consultaEnvios.data) return { shipmentIds: [], transportistas: [] };
+    const delPeriodo = filasDeEnvios(consultaEnvios.data, [], rango, {});
+    return {
+      shipmentIds: delPeriodo.map((fila) => fila.envio.shipmentId),
+      transportistas: delPeriodo
+        .map((fila) => fila.envio.lineaTransportista)
+        .filter((valor) => valor !== ''),
+    };
+  }, [consultaEnvios.data, rango]);
 
   const total = filas.length;
   const pagina = useMemo(
@@ -66,22 +79,21 @@ function Pantalla_Envios() {
     [filas, page, pageSize],
   );
 
-  function manejarSeleccion(seleccion: SeleccionPeriodo) {
-    // Cambiar de periodo limpia el texto: un criterio del periodo anterior puede no
-    // aplicar al nuevo (mismo comportamiento del reporte).
-    setPeriodo(seleccion);
-    setTexto('');
-    setPage(1);
-  }
-
-  function manejarTexto(nuevoTexto: string) {
-    setTexto(nuevoTexto);
+  function manejarFiltros(filtros: CriteriosEnvio & { desde: string; hasta: string }) {
+    setPeriodo({ atajo: 'rango', desde: filtros.desde, hasta: filtros.hasta });
+    setCriterios({
+      ...(filtros.shipmentId !== undefined ? { shipmentId: filtros.shipmentId } : {}),
+      ...(filtros.lineaTransportista !== undefined
+        ? { lineaTransportista: filtros.lineaTransportista }
+        : {}),
+    });
+    // Cualquier cambio de filtro reinicia la página a 1.
     setPage(1);
   }
 
   function limpiarFiltros() {
     setPeriodo({ atajo: 'hoy' });
-    setTexto('');
+    setCriterios({});
     setPage(1);
   }
 
@@ -90,10 +102,12 @@ function Pantalla_Envios() {
       <EncabezadoPagina titulo="Envíos" />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:overflow-visible sm:px-8 sm:py-6">
         <EnviosFilters
-          seleccion={periodo}
-          texto={texto}
-          onSeleccionChange={manejarSeleccion}
-          onTextoChange={manejarTexto}
+          desde={rango.desde}
+          hasta={rango.hasta}
+          criterios={criterios}
+          onFiltrosChange={manejarFiltros}
+          shipmentIds={opciones.shipmentIds}
+          transportistas={opciones.transportistas}
         />
         {consultaMetricas.data && (
           <AvisoCobertura cobertura={consultaMetricas.data.cobertura} alcance="envios" />
