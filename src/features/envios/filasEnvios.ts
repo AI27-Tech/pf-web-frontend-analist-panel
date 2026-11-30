@@ -22,7 +22,7 @@ export interface FilaEnvio {
  * Envíos del periodo con sus conteos, en el orden en que llegan (los más recientes
  * primero, que es como ordena `listarEnvios`). El rango se compara contra la hora de
  * registro en fecha local de México; el texto busca sin acentos ni mayúsculas sobre el
- * Shipment ID, el económico, el registrante y la línea transportista.
+ * Shipment ID y la línea transportista, que es lo que muestra la tarjeta.
  */
 export function filasDeEnvios(
   envios: Envio[],
@@ -58,10 +58,7 @@ function dentroDelRango(envio: Envio, rango: RangoFechas): boolean {
 
 function coincideConTexto(envio: Envio, criterio: string): boolean {
   if (criterio === '') return true;
-  return [
-    envio.shipmentId,
-    envio.numeroEconomico,
-    envio.registradoPor,
-    envio.lineaTransportista,
-  ].some((valor) => normalizar(valor).includes(criterio));
+  return [envio.shipmentId, envio.lineaTransportista].some((valor) =>
+    normalizar(valor).includes(criterio),
+  );
 }

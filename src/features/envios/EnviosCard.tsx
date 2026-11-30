@@ -28,10 +28,10 @@ export function EnviosCard({ fila, onAbrir }: EnviosCardProps) {
       </div>
 
       <div className="min-w-0 flex-1">
-        {/* Línea 1: económico (lo que reconoce la operación), Shipment ID y vigencia. */}
+        {/* Línea 1: Shipment ID (el identificador de la lista) y línea transportista. */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-text font-mono font-bold">{envio.numeroEconomico}</span>
-          <span className="text-text-muted font-mono text-xs">{envio.shipmentId}</span>
+          <span className="text-text font-mono font-bold">{envio.shipmentId}</span>
+          <span className="text-text-muted text-sm">{envio.lineaTransportista}</span>
           {!envio.vigente && <Badge variant="neutral">Reemplazado</Badge>}
         </div>
 

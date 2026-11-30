@@ -53,7 +53,7 @@ describe('filasDeEnvios', () => {
     expect(filasDeEnvios([sinFecha], [], RANGO, '')).toHaveLength(1);
   });
 
-  it('busca sin acentos ni mayúsculas sobre shipment, económico, registrante y transportista', () => {
+  it('busca sin acentos ni mayúsculas sobre shipment y transportista, no sobre económico ni registrante', () => {
     const envios = [
       envio({
         shipmentId: 'S-100',
@@ -73,9 +73,9 @@ describe('filasDeEnvios', () => {
       filasDeEnvios(envios, [], RANGO, texto).map((f) => f.envio.shipmentId);
 
     expect(porTexto('s-100')).toEqual(['S-100']);
-    expect(porTexto('042')).toEqual(['S-100']);
-    expect(porTexto('AI27')).toEqual(['S-100']);
     expect(porTexto('norte')).toEqual(['S-100']);
+    expect(porTexto('042')).toEqual([]);
+    expect(porTexto('ai27')).toEqual([]);
     expect(porTexto('no existe')).toEqual([]);
   });
 
