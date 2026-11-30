@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  listarLineasTransportistas,
   listarNumerosEconomicos,
   registrarEnvio,
   type EnvioRegistrado,
@@ -13,6 +14,7 @@ import { EnviosSection } from './EnviosSection';
 vi.mock('@/lib/datos/registroEnvios', () => ({
   registrarEnvio: vi.fn(),
   listarNumerosEconomicos: vi.fn(),
+  listarLineasTransportistas: vi.fn(),
 }));
 
 const SHIPMENT = '7001886000';
@@ -62,6 +64,11 @@ describe('Sección Envíos (formulario del checklist)', () => {
     vi.mocked(registrarEnvio).mockReset();
     vi.mocked(listarNumerosEconomicos).mockReset();
     vi.mocked(listarNumerosEconomicos).mockResolvedValue(['001', '042']);
+    vi.mocked(listarLineasTransportistas).mockReset();
+    vi.mocked(listarLineasTransportistas).mockResolvedValue([
+      'SUPERTRACK',
+      'Transportes del Norte',
+    ]);
   });
 
   it('pide los cuatro datos, no la empresa, y arranca sin registros recientes', async () => {
@@ -85,6 +92,27 @@ describe('Sección Envíos (formulario del checklist)', () => {
     await usuario.type(campoBitacora(), 'ab-83983340000');
     expect(campoBitacora()).toHaveValue('AB8398334');
     expect(screen.getByText(/9\/9 caracteres/)).toBeInTheDocument();
+  });
+
+  it('sugiere las transportistas ya usadas y permite elegir una de la lista', async () => {
+    renderizar();
+    const usuario = userEvent.setup();
+    await usuario.click(campoLinea());
+    const lista = screen.getByRole('listbox', { name: 'Líneas transportistas' });
+    await usuario.click(within(lista).getByRole('option', { name: 'SUPERTRACK' }));
+
+    expect(campoLinea()).toHaveValue('SUPERTRACK');
+  });
+
+  it('una transportista nueva se escribe a mano y avisa que se registrará tal cual', async () => {
+    renderizar();
+    const usuario = userEvent.setup();
+    await usuario.type(campoLinea(), 'Linea Inedita');
+
+    expect(campoLinea()).toHaveValue('Linea Inedita');
+    expect(
+      screen.getByText(/«Linea Inedita» no está en la lista: se registrará tal como la escribiste/),
+    ).toBeInTheDocument();
   });
 
   it('envía el económico 042 como texto, con su cero, y no envía la empresa', async () => {

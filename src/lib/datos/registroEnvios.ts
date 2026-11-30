@@ -6,8 +6,16 @@
  * (`registroEnviosMock.ts`, con `VITE_DATOS_MOCK=true`). Las reglas de formato viven en
  * `reglasEnvio.ts`.
  */
-import { listarNumerosEconomicosFirebase, registrarEnvioFirebase } from './registroEnviosFirebase';
-import { listarNumerosEconomicosMock, registrarEnvioMock } from './registroEnviosMock';
+import {
+  listarLineasTransportistasFirebase,
+  listarNumerosEconomicosFirebase,
+  registrarEnvioFirebase,
+} from './registroEnviosFirebase';
+import {
+  listarLineasTransportistasMock,
+  listarNumerosEconomicosMock,
+  registrarEnvioMock,
+} from './registroEnviosMock';
 import { normalizarDatosEnvio, validarEnvio, type DatosEnvio } from './reglasEnvio';
 
 export type { DatosEnvio } from './reglasEnvio';
@@ -59,4 +67,9 @@ export async function registrarEnvio(datos: DatosEnvio): Promise<ResultadoRegist
 /** Números económicos de la empresa con reportes recientes. Lanza si no se pueden leer. */
 export function listarNumerosEconomicos(): Promise<string[]> {
   return usarMock ? listarNumerosEconomicosMock() : listarNumerosEconomicosFirebase();
+}
+
+/** Líneas transportistas que la empresa ya usó en envíos. Lanza si no se pueden leer. */
+export function listarLineasTransportistas(): Promise<string[]> {
+  return usarMock ? listarLineasTransportistasMock() : listarLineasTransportistasFirebase();
 }
