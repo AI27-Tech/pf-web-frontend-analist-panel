@@ -2,6 +2,17 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:11:30 — Ajustes de la tab «Envíos» y sugerencias al formulario
+
+**Resumen:** la tab «Envíos» madura con los ajustes de la revisión de Producto y el formulario del Checklist sugiere opciones para bajar errores de captura.
+
+**Cambios:**
+
+- **Barra de filtros como Seguimientos:** `FilterBar` con Periodo (default Hoy), Shipment ID y Línea transportista, ambos buscables con opciones del periodo; criterios exactos combinados con AND; opciones unificadas con `Set` y `trim`. Fuera el buscador de texto.
+- **Lectura ligera de conteos:** los conteos por envío salen de `metricas_diarias.porEnvio` para los días cerrados y solo el día actual se lee directo de los reportes (`obtenerEstadisticasDeEnvios`). La tab ya no paga la lectura grande del dashboard; el aviso de recorte queda solo para el caso extremo de que hoy rebase el tope. Corrección colateral: el ranking por custodio contaba el día actual como 0 (llamaba `conteoDeMedios` sobre un reporte ya mapeado).
+- **Sugerencias en el formulario:** el campo «Línea transportista» del Checklist es un combobox con las líneas que la empresa ya usó (callable `listarLineasTransportistas` de `pf-infra-firebase`); una nueva se escribe igual que antes. El combobox de número económico se generalizó en `OpcionesCombobox` y quedó como wrapper.
+- **Verificación:** 271 pruebas en 30 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:11:30 — Tab «Envíos» con la lista de envíos
 
 **Resumen:** nueva tab «Envíos» para Analista y Cliente, espejo de la tab Seguimientos: filtros de periodo de registro y buscador, una tarjeta por envío (número económico, Shipment ID, hora de registro, registrado por, seguimientos y validaciones del periodo) y paginación. El clic abre el detalle del envío (`VistaEnvio`, la misma vista del reporte por `?envio=`, con su consulta y caché compartidas). La tab del Checklist pasa a llamarse «Registrar envío» y se mueve a `/registrar-envio`.
