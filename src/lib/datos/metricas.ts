@@ -6,8 +6,8 @@
  * los documentos (docs/PLAN.md §2 y §8).
  */
 
-import { obtenerMetricasMock } from './metricasMock';
-import type { EstadisticaCustodio, EstadisticaUnidad, FilaViaje } from './tipos';
+import { obtenerMetricasMock, obtenerEstadisticasDeEnviosMock } from './metricasMock';
+import type { EstadisticaCustodio, EstadisticaEnvio, EstadisticaUnidad, FilaViaje } from './tipos';
 import type { RangoFechas } from '@/lib/formato/fechas';
 
 const usarMock = import.meta.env.VITE_DATOS_MOCK === 'true';
@@ -116,4 +116,24 @@ export function folioDePeriodo(periodo: RangoFechas): string {
   const [anioH, mesH] = periodo.hasta.split('-');
   if (anioD === anioH && mesD === mesH) return `EXP-${anioD}-${mesD}-MX`;
   return `EXP-${anioD}-${mesD}_a_${anioH}-${mesH}-MX`;
+}
+
+/** Estadísticas por envío del periodo, para la lista de la tab «Envíos». */
+export interface EstadisticasEnviosPeriodo {
+  envios: EstadisticaEnvio[];
+  /** `true` cuando la única lectura directa (el día actual) se recortó por el tope. */
+  recortado: boolean;
+}
+
+/**
+ * Estadísticas por envío del periodo SIN leer el periodo completo directo: los días
+ * cerrados salen de `metricas_diarias.porEnvio` y solo el día actual se lee de los
+ * reportes. Es la lectura ligera de la tab «Envíos», que no muestra el registro por
+ * seguimiento y por eso no paga su lectura directa acotada.
+ */
+export function obtenerEstadisticasDeEnvios(
+  periodo: RangoFechas,
+): Promise<EstadisticasEnviosPeriodo> {
+  if (usarMock) return obtenerEstadisticasDeEnviosMock(periodo);
+  return import('./metricasFirestore').then((m) => m.obtenerEstadisticasDeEnviosFirestore(periodo));
 }
