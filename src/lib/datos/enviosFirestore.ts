@@ -22,14 +22,16 @@ import {
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 
-import { firestore } from '@/lib/firebase/cliente';
+import { firestore, funciones } from '@/lib/firebase/cliente';
 
 import { cargarPerfil, alcanceLectura } from './accesoPanel';
 import { aMedio } from './medios';
 import { esperarSesion } from './sesion';
 import type { Envio, Medio, ReporteVinculado, ResultadoCorreccion, VistaEnvio } from './tipos';
 import { TOPE_ENVIO, construirVistaEnvio, evaluarCorreccion } from './envios';
+import type { CausaFalloEdicion, ResultadoEdicion } from './envios';
 
 /** Documentos por página en la lectura de medios por lotes. */
 const TAMANO_PAGINA = 500;
@@ -183,4 +185,41 @@ export async function corregirVinculacionFirestore(opciones: {
     vinculacionActualizadaEn: serverTimestamp(),
   });
   return decision;
+}
+
+/** Código de error del callable `editarEnvio` → causa de dominio. Lo demás es `desconocida`. */
+const CAUSA_EDICION_POR_CODIGO: Record<string, CausaFalloEdicion> = {
+  'functions/not-found': 'no-existe',
+  'functions/failed-precondition': 'economico-en-uso',
+  'functions/invalid-argument': 'datos-invalidos',
+  'functions/permission-denied': 'sin-permiso',
+  'functions/unauthenticated': 'sin-permiso',
+  'functions/unavailable': 'sin-conexion',
+  'functions/deadline-exceeded': 'sin-conexion',
+  'functions/internal': 'sin-conexion',
+};
+
+/**
+ * Edita los tres campos corregibles de un envío con el callable `editarEnvio`. Solo
+ * confirma `ok: true` cuando la función responde con el Shipment ID editado; una
+ * respuesta vacía o de otro envío no es una confirmación.
+ */
+export async function editarEnvioFirestore(datos: {
+  shipmentId: string;
+  lineaTransportista: string;
+  numeroEconomico: string;
+  bitacoraLegacyId: string;
+}): Promise<ResultadoEdicion> {
+  try {
+    const editar = httpsCallable<typeof datos, { shipmentId?: unknown }>(funciones, 'editarEnvio');
+    const { data } = await editar(datos);
+    if (data?.shipmentId !== datos.shipmentId) return { ok: false, causa: 'desconocida' };
+    return { ok: true };
+  } catch (error) {
+    const codigo =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code: unknown }).code)
+        : '';
+    return { ok: false, causa: CAUSA_EDICION_POR_CODIGO[codigo] ?? 'desconocida' };
+  }
 }
