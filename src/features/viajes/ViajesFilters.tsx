@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import {
   esRangoValido,
+  periodoInicialDe,
   resolverPeriodo,
   type Atajo,
   type SeleccionPeriodo,
@@ -48,7 +49,7 @@ function omitirClave<T extends object, K extends keyof T>(objeto: T, clave: K): 
  */
 export function ViajesFilters({ filtros, onFiltrosChange, placas, unidades }: ViajesFiltersProps) {
   const [periodo, setPeriodo] = useState<SeleccionPeriodo>(() =>
-    inferirPeriodoInicial(filtros.desde, filtros.hasta),
+    periodoInicialDe(filtros.desde, filtros.hasta),
   );
 
   function manejarCambioPeriodo(valorFilterBar: string) {
@@ -171,20 +172,4 @@ export function ViajesFilters({ filtros, onFiltrosChange, placas, unidades }: Vi
       )}
     </Stack>
   );
-}
-/**
- * Estado inicial del periodo a partir de `desde`/`hasta` vigentes. Si el rango no
- * coincide con ninguno de los tres atajos calculados para "ahora", se asume que es un
- * rango explícito del analista.
- */
-function inferirPeriodoInicial(desde: string, hasta: string): SeleccionPeriodo {
-  const ahora = new Date();
-  const atajos: Atajo[] = ['hoy', 'semana', 'mes'];
-  for (const atajo of atajos) {
-    const rango = resolverPeriodo({ atajo }, ahora);
-    if (rango.desde === desde && rango.hasta === hasta) {
-      return { atajo };
-    }
-  }
-  return { atajo: 'rango', desde, hasta };
 }

@@ -4,6 +4,7 @@ import {
   Images,
   User as UserIcon,
   Package,
+  ClipboardPlus,
   Route,
   SquareText,
   SlidersHorizontal,
@@ -26,7 +27,7 @@ interface ItemNav {
 /** Menú completo. La guarda de `_privado` usa la misma matriz para las rutas directas. */
 const nav: readonly ItemNav[] = [
   { to: '/viajes', label: 'Seguimientos', Icon: Route, roles: ['analista', 'cliente'] },
-  { to: '/envios', label: 'Envíos', Icon: Package, roles: ['checklist'] },
+  { to: '/envios', label: 'Envíos', Icon: Package, roles: ['analista', 'cliente'] },
   { to: '/galeria', label: 'Galería', Icon: Images, roles: ['analista', 'cliente'] },
   { to: '/reporte', label: 'Reporte', Icon: SquareText, roles: ['analista', 'cliente'] },
   { to: '/sistema', label: 'Sistema', Icon: Activity, roles: ['analista'] },
@@ -36,6 +37,7 @@ const nav: readonly ItemNav[] = [
     Icon: Settings,
     roles: ['analista'],
   },
+  { to: '/registrar-envio', label: 'Registrar envío', Icon: ClipboardPlus, roles: ['checklist'] },
   {
     to: '/ajustes',
     label: 'Ajustes',
@@ -94,7 +96,7 @@ export function AppShell({ perfil }: { perfil: PerfilPanel }) {
               // `fuzzy` marca activo el item tambien en las subrutas: sin el, `matchRoute`
               // hace match EXACTO y "Viajes" se apaga al entrar al detalle `/viajes/$id`.
               // Es seguro porque ningun item del nav es prefijo de otro (solo `/viajes`
-              // tiene hijos), asi que no se activan dos pestanas a la vez.
+              // y `/envios` tienen hijos), asi que no se activan dos pestanas a la vez.
               active={Boolean(matchRoute({ to, fuzzy: true }))}
               onClick={(event) => {
                 // Renderiza como `<a>` real (accesible, clic-derecho), pero navega con

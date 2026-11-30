@@ -86,6 +86,22 @@ export function esRangoValido(desde: string, hasta: string): boolean {
   return desde <= hasta;
 }
 
+/**
+ * Atajo que corresponde a un rango ya resuelto, o un rango explícito si `desde`/`hasta`
+ * no coinciden con ningún atajo calculado para "ahora". Es el estado inicial de los
+ * filtros de periodo de Viajes y Envíos.
+ */
+export function periodoInicialDe(desde: string, hasta: string): SeleccionPeriodo {
+  const ahora = new Date();
+  for (const atajo of ['hoy', 'semana', 'mes'] as const) {
+    const rango = rangoDeAtajo(atajo, ahora);
+    if (rango.desde === desde && rango.hasta === hasta) {
+      return { atajo };
+    }
+  }
+  return { atajo: 'rango', desde, hasta };
+}
+
 const MESES_ABREVIADOS = [
   'Ene',
   'Feb',

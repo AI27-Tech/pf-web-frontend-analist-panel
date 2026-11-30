@@ -2,6 +2,20 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:11:30 — Tab «Envíos» con la lista de envíos
+
+**Resumen:** nueva tab «Envíos» para Analista y Cliente, espejo de la tab Seguimientos: filtros de periodo de registro y buscador, una tarjeta por envío (número económico, Shipment ID, hora de registro, registrado por, seguimientos y validaciones del periodo) y paginación. El clic abre el detalle del envío (`VistaEnvio`, la misma vista del reporte por `?envio=`, con su consulta y caché compartidas). La tab del Checklist pasa a llamarse «Registrar envío» y se mueve a `/registrar-envio`.
+
+**Cambios:**
+
+- `features/envios/filasEnvios.ts`: derivación pura de los renglones de la lista (cruce de documentos de `envios` con los conteos del periodo, rango sobre la hora de registro en fecha local, búsqueda normalizada). Con tests.
+- `features/envios/EnviosFilters.tsx`, `EnviosCard.tsx`, `EnviosList.tsx`: filtros, tarjeta y lista con paginación; renglón probado con RTL.
+- `routes/_privado/envios.index.tsx` y `envios.$id.tsx`: la lista y el detalle; `registrar-envio.tsx`: la ruta del Checklist renombrada.
+- `lib/datos/accesoPanel.ts` y `app/shell/AppShell.tsx`: `envios` entra a Analista y Cliente; `registrar-envio` queda para Checklist (con su ruta inicial).
+- `lib/formato/fechas.ts`: `periodoInicialDe` compartido entre los filtros de Viajes y Envíos (antes privado de `ViajesFilters`).
+- `features/reporte/AvisoCobertura.tsx`: alcance `envios` para avisar conteos incompletos cuando el periodo rebasa el tope de lectura.
+- **Verificación:** 267 pruebas en 30 archivos, 0 fallos; typecheck verde; lint-staged sin cambios.
+
 ## 2026:11:30 — El envío muestra quién lo registró
 
 **Resumen:** el tipo `Envio` gana `registradoPor` (correo del perfil Checklist que dio de alta el envío, escrito por la función `registrarEnvio` de `pf-infra-firebase`). La tarjeta del envío lo muestra y el CSV «Envíos del periodo» suma la columna «Registrado por». Envíos anteriores al campo quedan vacíos.

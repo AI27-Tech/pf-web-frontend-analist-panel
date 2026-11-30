@@ -19,9 +19,10 @@ const cliente: PerfilPanel = { rol: 'cliente', clienteId: 'Colgate' };
 const checklist: PerfilPanel = { rol: 'checklist', clienteId: 'Colgate' };
 
 describe('matriz de secciones por rol', () => {
-  it('el Analista conserva las seis secciones actuales', () => {
+  it('el Analista conserva sus secciones y ahora incluye la lista de Envíos', () => {
     expect(seccionesDe(analista)).toEqual([
       '/viajes',
+      '/envios',
       '/galeria',
       '/reporte',
       '/sistema',
@@ -30,19 +31,25 @@ describe('matriz de secciones por rol', () => {
     ]);
   });
 
-  it('el Cliente sólo ve Seguimientos, Galería, Reporte y Ajustes', () => {
-    expect(seccionesDe(cliente)).toEqual(['/viajes', '/galeria', '/reporte', '/ajustes']);
+  it('el Cliente ve Seguimientos, Envíos, Galería, Reporte y Ajustes', () => {
+    expect(seccionesDe(cliente)).toEqual([
+      '/viajes',
+      '/envios',
+      '/galeria',
+      '/reporte',
+      '/ajustes',
+    ]);
   });
 
-  it('Checklist sólo ve Envíos', () => {
-    expect(seccionesDe(checklist)).toEqual(['/envios', '/ajustes']);
+  it('Checklist sólo ve Registrar envío y Ajustes', () => {
+    expect(seccionesDe(checklist)).toEqual(['/registrar-envio', '/ajustes']);
   });
 
   it('cada rol inicia en su primera sección', () => {
     expect(RUTA_INICIAL).toEqual({
       analista: '/viajes',
       cliente: '/viajes',
-      checklist: '/envios',
+      checklist: '/registrar-envio',
     });
   });
 });
@@ -50,13 +57,15 @@ describe('matriz de secciones por rol', () => {
 describe('puedeAcceder', () => {
   it('permite las subrutas de una sección propia', () => {
     expect(puedeAcceder(cliente, '/viajes/r-1')).toBe(true);
+    expect(puedeAcceder(cliente, '/envios/ABC123')).toBe(true);
   });
 
   it('niega secciones de otro rol', () => {
     expect(puedeAcceder(cliente, '/administracion')).toBe(false);
     expect(puedeAcceder(cliente, '/sistema')).toBe(false);
     expect(puedeAcceder(checklist, '/viajes')).toBe(false);
-    expect(puedeAcceder(analista, '/envios')).toBe(false);
+    expect(puedeAcceder(checklist, '/envios')).toBe(false);
+    expect(puedeAcceder(analista, '/registrar-envio')).toBe(false);
   });
 
   it('no confunde una ruta con un prefijo parcial', () => {

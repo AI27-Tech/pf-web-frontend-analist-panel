@@ -30,21 +30,36 @@ export interface PerfilPanel {
 
 /** Rutas de primer nivel que el panel sabe pintar. */
 export type SeccionPanel =
-  '/viajes' | '/galeria' | '/reporte' | '/sistema' | '/administracion' | '/ajustes' | '/envios';
+  | '/viajes'
+  | '/envios'
+  | '/galeria'
+  | '/reporte'
+  | '/sistema'
+  | '/administracion'
+  | '/registrar-envio'
+  | '/ajustes';
 
 /** Matriz de secciones por rol. Es la misma que usan la guarda, el menú y el destino
  *  inicial: una sola fuente para que no se desincronicen. */
 const SECCIONES: Record<RolPanel, readonly SeccionPanel[]> = {
-  analista: ['/viajes', '/galeria', '/reporte', '/sistema', '/administracion', '/ajustes'],
-  cliente: ['/viajes', '/galeria', '/reporte', '/ajustes'],
-  checklist: ['/envios', '/ajustes'],
+  analista: [
+    '/viajes',
+    '/envios',
+    '/galeria',
+    '/reporte',
+    '/sistema',
+    '/administracion',
+    '/ajustes',
+  ],
+  cliente: ['/viajes', '/envios', '/galeria', '/reporte', '/ajustes'],
+  checklist: ['/registrar-envio', '/ajustes'],
 };
 
 /** Primera sección que ve cada rol al iniciar sesión. */
 export const RUTA_INICIAL: Record<RolPanel, SeccionPanel> = {
   analista: '/viajes',
   cliente: '/viajes',
-  checklist: '/envios',
+  checklist: '/registrar-envio',
 };
 
 export function seccionesDe(perfil: PerfilPanel): readonly SeccionPanel[] {
