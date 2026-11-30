@@ -9,6 +9,7 @@ const envio: Envio = {
   numeroEconomico: '042',
   lineaTransportista: 'Transportes del Norte',
   bitacoraLegacyId: 'BIT-100',
+  registradoPor: 'checklist@colgate.mx',
   createdAtServer: new Date('2026-11-20T09:00:00-06:00'),
   vigente: false,
 };
