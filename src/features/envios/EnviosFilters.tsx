@@ -8,43 +8,53 @@ import {
   type Atajo,
   type SeleccionPeriodo,
 } from '@/lib/formato/fechas';
+import type { CriteriosEnvio } from './filasEnvios';
 
 export interface EnviosFiltersProps {
-  /** `YYYY-MM-DD` del periodo vigente; inicializa el selector. */
+  /** `YYYY-MM-DD` del periodo vigente. */
   desde: string;
   hasta: string;
-  /** Texto libre del buscador, sin normalizar. */
-  texto: string;
-  onRangoChange: (desde: string, hasta: string) => void;
-  onTextoChange: (texto: string) => void;
-  onLimpiar: () => void;
+  criterios: CriteriosEnvio;
+  onFiltrosChange: (filtros: CriteriosEnvio & { desde: string; hasta: string }) => void;
+  /** Shipment IDs del periodo, para el selector buscable. */
+  shipmentIds: string[];
+  /** Líneas transportistas del periodo, para el selector buscable. */
+  transportistas: string[];
 }
 
-// «Este mes» es el periodo por defecto: se representa con valor vacío para que FilterBar
-// no lo cuente como filtro activo (ni muestre su chip) mientras no se cambie de periodo.
+// «Hoy» es el periodo por defecto: se representa con valor vacío para que FilterBar no lo
+// cuente como filtro activo (ni muestre su chip) mientras no se cambie de periodo.
 const OPCIONES_PERIODO = [
-  { value: '', label: 'Este mes' },
-  { value: 'hoy', label: 'Hoy' },
+  { value: '', label: 'Hoy' },
   { value: 'semana', label: 'Esta semana' },
+  { value: 'mes', label: 'Este mes' },
   { value: 'rango', label: 'Rango de fechas' },
 ];
 
+function omitirClave<T extends object, K extends keyof T>(objeto: T, clave: K): Omit<T, K> {
+  const copia = { ...objeto };
+  delete copia[clave];
+  return copia;
+}
+
 /**
- * Filtros de la lista de envíos: periodo de registro y buscador de texto. El periodo
- * mantiene su estado local (como `ViajesFilters`) y emite el rango ya resuelto.
+ * Filtros de la lista de envíos: periodo, Shipment ID y línea transportista sobre
+ * `FilterBar`, igual que `ViajesFilters`. Componente controlado: recibe el estado
+ * completo y emite el estado completo por `onFiltrosChange`; el periodo mantiene su
+ * propio estado local de selección, como en Seguimientos.
  */
 export function EnviosFilters({
   desde,
   hasta,
-  texto,
-  onRangoChange,
-  onTextoChange,
-  onLimpiar,
+  criterios,
+  onFiltrosChange,
+  shipmentIds,
+  transportistas,
 }: EnviosFiltersProps) {
   const [periodo, setPeriodo] = useState<SeleccionPeriodo>(() => periodoInicialDe(desde, hasta));
 
   function manejarCambioPeriodo(valorFilterBar: string) {
-    const valor = valorFilterBar === '' ? 'mes' : valorFilterBar;
+    const valor = valorFilterBar === '' ? 'hoy' : valorFilterBar;
     if (valor === 'rango') {
       // El rango vigente se conserva como valor inicial de los dos `Input` de fecha.
       setPeriodo({ atajo: 'rango', desde, hasta });
@@ -55,7 +65,7 @@ export function EnviosFilters({
     const nuevoPeriodo: SeleccionPeriodo = { atajo };
     setPeriodo(nuevoPeriodo);
     const rango = resolverPeriodo(nuevoPeriodo, new Date());
-    onRangoChange(rango.desde, rango.hasta);
+    onFiltrosChange({ ...criterios, desde: rango.desde, hasta: rango.hasta });
   }
 
   function manejarCambioRango(campo: 'desde' | 'hasta', valor: string) {
@@ -64,34 +74,83 @@ export function EnviosFilters({
     setPeriodo(nuevoPeriodo);
 
     if (esRangoValido(nuevoPeriodo.desde, nuevoPeriodo.hasta)) {
-      onRangoChange(nuevoPeriodo.desde, nuevoPeriodo.hasta);
+      onFiltrosChange({
+        ...criterios,
+        desde: nuevoPeriodo.desde,
+        hasta: nuevoPeriodo.hasta,
+      });
     }
     // Si el rango es inválido, no se emite: la lista sigue mostrando el último válido.
   }
 
+  // Cambiar un selector reemplaza su criterio; elegir la opción vacía lo quita.
+  function manejarCambioCriterio(clave: 'shipmentId' | 'lineaTransportista', valor: string) {
+    const resto = omitirClave(criterios, clave);
+    onFiltrosChange({
+      ...resto,
+      ...(valor ? { [clave]: valor } : {}),
+      desde,
+      hasta,
+    });
+  }
+
+  // Las opciones salen del periodo. Si el criterio vigente no está entre ellas (por
+  // ejemplo, tras cambiar de periodo), se agrega para que el selector no pierda su valor.
+  function opcionesConVigente(lista: string[], vigente: string | undefined) {
+    const nombres = vigente && !lista.includes(vigente) ? [...lista, vigente] : lista;
+    return [
+      { value: '', label: 'Todos' },
+      ...nombres.map((nombre) => ({ value: nombre, label: nombre })),
+    ];
+  }
+
   function limpiarTodo() {
-    const nuevoPeriodo: SeleccionPeriodo = { atajo: 'mes' };
+    const nuevoPeriodo: SeleccionPeriodo = { atajo: 'hoy' };
     setPeriodo(nuevoPeriodo);
-    onLimpiar();
+    const rango = resolverPeriodo(nuevoPeriodo, new Date());
+    onFiltrosChange({ desde: rango.desde, hasta: rango.hasta });
   }
 
   const rangoInvalido = periodo.atajo === 'rango' && !esRangoValido(periodo.desde, periodo.hasta);
 
   const definiciones: FilterDefinition[] = [
     { key: 'periodo', label: 'Periodo', options: OPCIONES_PERIODO },
+    {
+      key: 'shipmentId',
+      label: 'Shipment ID',
+      placeholder: 'Todos',
+      variant: 'searchable',
+      searchPlaceholder: 'Buscar Shipment ID...',
+      options: opcionesConVigente(shipmentIds, criterios.shipmentId),
+    },
+    {
+      key: 'lineaTransportista',
+      label: 'Línea transportista',
+      placeholder: 'Todas',
+      variant: 'searchable',
+      searchPlaceholder: 'Buscar transportista...',
+      options: opcionesConVigente(transportistas, criterios.lineaTransportista),
+    },
   ];
+
+  function manejarCambioFiltro(clave: string, valor: string) {
+    if (clave === 'periodo') {
+      manejarCambioPeriodo(valor);
+    } else if (clave === 'shipmentId' || clave === 'lineaTransportista') {
+      manejarCambioCriterio(clave, valor);
+    }
+  }
 
   return (
     <Stack gap={3}>
       <FilterBar
-        searchValue={texto}
-        onSearchChange={onTextoChange}
-        searchPlaceholder="Buscar por envío, económico o transportista…"
         filters={definiciones}
-        filterValues={{ periodo: periodo.atajo === 'mes' ? '' : periodo.atajo }}
-        onFilterChange={(clave, valor) => {
-          if (clave === 'periodo') manejarCambioPeriodo(valor);
+        filterValues={{
+          periodo: periodo.atajo === 'hoy' ? '' : periodo.atajo,
+          shipmentId: criterios.shipmentId ?? '',
+          lineaTransportista: criterios.lineaTransportista ?? '',
         }}
+        onFilterChange={manejarCambioFiltro}
         onClear={limpiarTodo}
         collapsibleOnMobile
       />
