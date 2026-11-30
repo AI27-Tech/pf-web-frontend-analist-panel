@@ -66,7 +66,8 @@ function cumpleCriterios(envio: Envio, criterios: CriteriosEnvio): boolean {
   }
   if (
     criterios.lineaTransportista !== undefined &&
-    envio.lineaTransportista !== criterios.lineaTransportista
+    // El trim iguala las variantes con espacios al borde, como hacen las opciones.
+    envio.lineaTransportista.trim() !== criterios.lineaTransportista
   ) {
     return false;
   }

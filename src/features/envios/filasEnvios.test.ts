@@ -75,6 +75,17 @@ describe('filasDeEnvios', () => {
     expect(porCriterios({ shipmentId: 'no existe' })).toEqual([]);
   });
 
+  it('igualiza variantes de transportista con espacios al borde', () => {
+    const conEspacio = envio({ shipmentId: 'S-400', lineaTransportista: 'SUPERTRACK ' });
+    const limpia = envio({ shipmentId: 'S-401', lineaTransportista: 'SUPERTRACK' });
+
+    expect(
+      filasDeEnvios([conEspacio, limpia], [], RANGO, { lineaTransportista: 'SUPERTRACK' }).map(
+        (f) => f.envio.shipmentId,
+      ),
+    ).toEqual(['S-400', 'S-401']);
+  });
+
   it('conserva el orden en que llegan los envíos', () => {
     const reciente = envio({
       shipmentId: 'S-106',

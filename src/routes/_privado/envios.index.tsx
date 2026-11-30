@@ -4,11 +4,10 @@ import { useMemo, useState } from 'react';
 
 import { EncabezadoPagina } from '@/components/EncabezadoPagina';
 import { listarEnvios } from '@/lib/datos/envios';
-import { obtenerMetricas } from '@/lib/datos/metricas';
+import { obtenerEstadisticasDeEnvios } from '@/lib/datos/metricas';
 import { resolverPeriodo, type SeleccionPeriodo } from '@/lib/formato/fechas';
 
 import { AvisoCobertura } from '@/features/reporte/AvisoCobertura';
-import { estadisticasDeEnvios } from '@/features/reporte/agregadosEnvios';
 import { EnviosFilters } from '@/features/envios/EnviosFilters';
 import { EnviosList } from '@/features/envios/EnviosList';
 import { filasDeEnvios, type CriteriosEnvio } from '@/features/envios/filasEnvios';
@@ -28,11 +27,13 @@ function Pantalla_Envios() {
 
   const rango = resolverPeriodo(periodo);
 
-  // Los conteos por envío salen del registro por viaje del periodo: el mismo criterio
-  // (y la misma consulta, con su caché) que el dashboard y el CSV «Envíos del periodo».
-  const consultaMetricas = useQuery({
-    queryKey: ['metricas', rango, 'sin-medios'],
-    queryFn: () => obtenerMetricas(rango, { conMedios: false }),
+  // Conteos por envío SIN leer el periodo completo directo: los días cerrados salen de
+  // `metricas_diarias.porEnvio` y solo el día actual se lee de los reportes. Por eso la
+  // lista no paga la lectura grande del dashboard ni su aviso de recorte salvo que el
+  // día de hoy rebase el tope.
+  const consultaEstadisticas = useQuery({
+    queryKey: ['estadisticas-envios', rango],
+    queryFn: () => obtenerEstadisticasDeEnvios(rango),
     staleTime: 5 * 60_000,
   });
 
@@ -44,16 +45,13 @@ function Pantalla_Envios() {
   });
 
   const estado: 'cargando' | 'listo' | 'error' =
-    consultaMetricas.isPending || consultaEnvios.isPending
+    consultaEstadisticas.isPending || consultaEnvios.isPending
       ? 'cargando'
-      : consultaMetricas.isError || consultaEnvios.isError
+      : consultaEstadisticas.isError || consultaEnvios.isError
         ? 'error'
         : 'listo';
 
-  const estadisticas = useMemo(
-    () => (consultaMetricas.data ? estadisticasDeEnvios(consultaMetricas.data.porViaje) : []),
-    [consultaMetricas.data],
-  );
+  const estadisticas = consultaEstadisticas.data?.envios ?? [];
 
   const filas = useMemo(() => {
     if (!consultaEnvios.data) return [];
@@ -61,15 +59,20 @@ function Pantalla_Envios() {
   }, [consultaEnvios.data, estadisticas, rango, criterios]);
 
   // Opciones de los selectores: los valores del periodo SIN los criterios de selección,
-  // para no perder opciones al aplicar un filtro (igual que Seguimientos).
+  // para no perder opciones al aplicar un filtro (igual que Seguimientos). Un `Set`
+  // unifica transportistas repetidas entre envíos; el trim quita variantes con espacios.
   const opciones = useMemo(() => {
     if (!consultaEnvios.data) return { shipmentIds: [], transportistas: [] };
     const delPeriodo = filasDeEnvios(consultaEnvios.data, [], rango, {});
     return {
-      shipmentIds: delPeriodo.map((fila) => fila.envio.shipmentId),
-      transportistas: delPeriodo
-        .map((fila) => fila.envio.lineaTransportista)
-        .filter((valor) => valor !== ''),
+      shipmentIds: [...new Set(delPeriodo.map((fila) => fila.envio.shipmentId))],
+      transportistas: [
+        ...new Set(
+          delPeriodo
+            .map((fila) => fila.envio.lineaTransportista.trim())
+            .filter((valor) => valor !== ''),
+        ),
+      ],
     };
   }, [consultaEnvios.data, rango]);
 
@@ -109,8 +112,14 @@ function Pantalla_Envios() {
           shipmentIds={opciones.shipmentIds}
           transportistas={opciones.transportistas}
         />
-        {consultaMetricas.data && (
-          <AvisoCobertura cobertura={consultaMetricas.data.cobertura} alcance="envios" />
+        {consultaEstadisticas.data && consultaEstadisticas.data.recortado && (
+          <AvisoCobertura
+            cobertura={{
+              reportesRecortados: consultaEstadisticas.data.recortado,
+              mediosRecortados: false,
+            }}
+            alcance="envios"
+          />
         )}
         <EnviosList
           filas={pagina}
@@ -127,7 +136,7 @@ function Pantalla_Envios() {
             void navigate({ to: '/envios/$id', params: { id: shipmentId } })
           }
           onReintentar={() => {
-            void consultaMetricas.refetch();
+            void consultaEstadisticas.refetch();
             void consultaEnvios.refetch();
           }}
           onLimpiarFiltros={limpiarFiltros}
