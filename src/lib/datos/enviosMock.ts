@@ -7,6 +7,7 @@
 
 import type { Envio, Medio, ResultadoCorreccion, VistaEnvio } from './tipos';
 import { construirVistaEnvio, evaluarCorreccion } from './envios';
+import type { ResultadoEdicion } from './envios';
 
 export const enviosEstaticos: Envio[] = [
   {
@@ -203,4 +204,20 @@ export function corregirVinculacionMock(opciones: {
     (reporte as { shipmentId: string | null }).shipmentId = destino;
   }
   return Promise.resolve(decision);
+}
+
+/** Edición simulada de un envío: muta el envío estático de desarrollo, como haría la
+ *  función real con el documento. Solo para el camino `VITE_DATOS_MOCK=true`. */
+export function editarEnvioMock(datos: {
+  shipmentId: string;
+  lineaTransportista: string;
+  numeroEconomico: string;
+  bitacoraLegacyId: string;
+}): Promise<ResultadoEdicion> {
+  const envio = enviosEstaticos.find((e) => e.shipmentId === datos.shipmentId);
+  if (!envio) return Promise.resolve({ ok: false, causa: 'no-existe' });
+  (envio as { lineaTransportista: string }).lineaTransportista = datos.lineaTransportista;
+  (envio as { numeroEconomico: string }).numeroEconomico = datos.numeroEconomico;
+  (envio as { bitacoraLegacyId: string }).bitacoraLegacyId = datos.bitacoraLegacyId;
+  return Promise.resolve({ ok: true });
 }

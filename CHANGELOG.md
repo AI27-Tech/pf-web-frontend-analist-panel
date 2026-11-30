@@ -2,6 +2,18 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:11:30 — La página de un envío: header del expediente y edición
+
+**Resumen:** la página de un envío (tab «Envíos», clic en una tarjeta) ahora comparte el lenguaje del expediente de un seguimiento: breadcrumb hacia la lista, el Shipment ID como título y el botón «Exportar reporte PDF» (impresión del navegador). Además, solo el Analista ve «Editar envío», que abre el modal de edición de los tres campos corregibles (línea transportista, número económico e ID de bitácora); el Shipment ID es la llave y no se edita. El contenido sigue siendo `VistaEnvio`, la misma vista del reporte por `?envio=`.
+
+**Cambios:**
+
+- `features/envios/EnvioDetalle.tsx` (nuevo): cabecera con breadcrumb, título, exportar PDF y el botón de editar solo para Analista; monta `VistaEnvio`. Con pruebas RTL.
+- `features/envios/EditarEnvioModal.tsx` (nuevo): modal con los tres campos, validación local con las mismas reglas del formulario y mensajes por causa del callable (`editarEnvio` de `pf-infra-firebase`, PR #27). Con pruebas.
+- `lib/datos/envios.ts`, `enviosFirestore.ts`, `enviosMock.ts`: `editarEnvio` con sus causas de dominio y el mapeo de códigos del callable.
+- `routes/_privado/envios.$id.tsx`: la ruta monta `EnvioDetalle`.
+- **Verificación:** 280 pruebas en 32 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:11:30 — Ajustes de la tab «Envíos» y sugerencias al formulario
 
 **Resumen:** la tab «Envíos» madura con los ajustes de la revisión de Producto y el formulario del Checklist sugiere opciones para bajar errores de captura.
