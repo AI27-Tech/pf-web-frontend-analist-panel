@@ -2,6 +2,16 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:11:30 — El detalle de un envío tiene el header del expediente
+
+**Resumen:** la página de un envío (tab «Envíos», clic en una tarjeta) ahora comparte el lenguaje del expediente de un seguimiento: breadcrumb hacia la lista, el Shipment ID como título y el botón «Exportar reporte PDF» (impresión del navegador). El contenido sigue siendo `VistaEnvio`, la misma vista del reporte por `?envio=`.
+
+**Cambios:**
+
+- `features/envios/EnvioDetalle.tsx` (nuevo): cabecera con breadcrumb, título y exportar PDF; monta `VistaEnvio`. Con pruebas RTL.
+- `routes/_privado/envios.$id.tsx`: la ruta monta `EnvioDetalle`.
+- **Verificación:** 275 pruebas en 31 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:11:30 — Ajustes de la tab «Envíos» y sugerencias al formulario
 
 **Resumen:** la tab «Envíos» madura con los ajustes de la revisión de Producto y el formulario del Checklist sugiere opciones para bajar errores de captura.
