@@ -30,6 +30,9 @@ export interface OpcionesComboboxProps {
   spellCheck?: boolean;
   /** Se invoca SOLO al elegir una opción de la lista (nunca con «Usar lo escrito»). */
   onElegir?: (valor: string) => void;
+  /** Lista en flujo normal (empuja el contenido) en lugar de flotar: para usos dentro
+   *  de un modal, donde el dropdown flotante se recorta contra el borde del cuerpo. */
+  listaEstatica?: boolean;
 }
 
 /**
@@ -57,6 +60,7 @@ export function OpcionesCombobox({
   autoCapitalize,
   spellCheck,
   onElegir,
+  listaEstatica,
 }: OpcionesComboboxProps) {
   const idLista = useId();
   const [abierto, setAbierto] = useState(false);
@@ -177,7 +181,11 @@ export function OpcionesCombobox({
           // `mousedown` se detiene para que el campo no pierda el foco (y cierre la lista)
           // antes de que el clic llegue a la opción.
           onMouseDown={(evento) => evento.preventDefault()}
-          className="bg-surface-high border-border absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded border py-1 shadow-lg"
+          className={
+            listaEstatica
+              ? 'bg-surface-high border-border mt-1 max-h-72 w-full overflow-y-auto rounded border py-1'
+              : 'bg-surface-high border-border absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded border py-1 shadow-lg'
+          }
         >
           {filtradas.map((opcion, indice) => (
             <Opcion

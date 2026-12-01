@@ -119,7 +119,7 @@ export function CorregirVinculoModal({
     <Modal
       open
       onClose={onCerrar}
-      size="md"
+      size="lg"
       title="Corregir vínculo"
       footer={
         <>
@@ -177,6 +177,9 @@ export function CorregirVinculoModal({
               opciones={opciones}
               maxLength={10}
               ariaLabelLista="Shipment IDs"
+              // Dentro del modal la lista crece en el flujo del cuerpo (el dropdown
+              // flotante se recorta) y su scroll queda a la vista.
+              listaEstatica
               placeholder={
                 enviosQuery.isPending ? 'Cargando envíos…' : 'Busca o escribe un Shipment ID'
               }
