@@ -45,6 +45,14 @@ export function ViajeCard({ viaje, onAbrir }: ViajeCardProps) {
               </Badge>
             );
           })}
+          {viaje.ciclo === 'DESCARTADO' && (
+            <Badge variant="alert" dot>
+              Descartado
+            </Badge>
+          )}
+          {viaje.ciclo === 'CERRADO' && viaje.uploadedFiles < viaje.mediosEsperados && (
+            <Badge variant="warning">Subida incompleta</Badge>
+          )}
         </div>
 
         {/* Línea 2: fecha de apertura, custodio y conteo de archivos. */}
