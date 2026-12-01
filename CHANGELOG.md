@@ -2,6 +2,16 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:01 — El panel avisa cuando un seguimiento se cerró sin subir su evidencia
+
+**Resumen:** un seguimiento puede cerrarse sin que la subida de evidencia haya terminado (contrato de la app: el cierre no espera la subida). El panel ahora lo muestra: la tarjeta de la lista lleva el badge «Subida incompleta» y el expediente un aviso con el conteo real («2 de 5 archivos están en el servidor») o el caso de cero archivos. Sin este aviso, el expediente vacío parecía un error de lectura.
+
+**Cambios:**
+
+- `features/viajes/ViajeCard.tsx` (+ prueba nueva): badge «Subida incompleta» en cerrados con `uploadedFiles < mediosEsperados`.
+- `features/expediente/ExpedienteDetalle.tsx` (+ pruebas): aviso de alerta con el conteo real, solo en cerrados con subida incompleta.
+- **Verificación:** 294 pruebas en 35 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:12:01 — Corrección del vínculo con toggle y select de envíos
 
 **Resumen:** el modal de corrección del vínculo cambia su control: «Mover a un envío» / «Sin envío» es ahora un toggle segmentado (el mismo lenguaje del selector de periodo) y el Shipment ID del destino se elige con el combobox doble de opciones (escribe o elige de la lista de envíos del rol). Elegir de la lista valida el destino al instante; un texto escrito a mano se valida al salir del campo. La regla de escritura auditada no cambia.
