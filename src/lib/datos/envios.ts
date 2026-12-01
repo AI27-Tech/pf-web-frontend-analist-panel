@@ -16,12 +16,14 @@ import type {
 } from './tipos';
 import {
   corregirVinculacionFirestore,
+  editarEnvioFirestore,
   listarEnviosFirestore,
   obtenerEnvioFirestore,
   obtenerVistaEnvioFirestore,
 } from './enviosFirestore';
 import {
   corregirVinculacionMock,
+  editarEnvioMock,
   listarEnviosMock,
   obtenerEnvioMock,
   obtenerVistaEnvioMock,
@@ -146,4 +148,38 @@ export function corregirVinculacion(opciones: {
   return datosMockActivos
     ? corregirVinculacionMock(opciones)
     : corregirVinculacionFirestore(opciones);
+}
+
+/**
+ * Por qué no se guardó la edición de un envío. En todos los casos el envío NO cambió y
+ * la captura del modal debe conservarse.
+ */
+export type CausaFalloEdicion =
+  /** No existe un envío con ese Shipment ID. */
+  | 'no-existe'
+  /** El número económico nuevo ya lo tiene otro envío vigente. */
+  | 'economico-en-uso'
+  /** El servidor rechazó el formato de algún campo. */
+  | 'datos-invalidos'
+  /** La cuenta no puede editar envíos (sin rol Analista, inactiva o sin sesión). */
+  | 'sin-permiso'
+  /** No se llegó al servidor o no respondió. La edición no se confirmó. */
+  | 'sin-conexion'
+  /** Cualquier otra falla. */
+  | 'desconocida';
+
+export type ResultadoEdicion = { ok: true } | { ok: false; causa: CausaFalloEdicion };
+
+/**
+ * Edita los tres campos corregibles de un envío (transportista, económico y bitácora).
+ * El Shipment ID va en los datos porque es la llave que identifica el documento, pero
+ * no se edita: el servidor lo valida y lo usa solo para localizar el envío.
+ */
+export function editarEnvio(datos: {
+  shipmentId: string;
+  lineaTransportista: string;
+  numeroEconomico: string;
+  bitacoraLegacyId: string;
+}): Promise<ResultadoEdicion> {
+  return datosMockActivos ? editarEnvioMock(datos) : editarEnvioFirestore(datos);
 }
