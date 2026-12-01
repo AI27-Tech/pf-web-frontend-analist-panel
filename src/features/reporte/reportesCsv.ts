@@ -395,9 +395,10 @@ function formatoHoraInicio(fecha: Date | null): string {
 
 /**
  * Cruza las estadísticas de envíos del periodo con los documentos de `envios` para
- * resolver el número económico, la hora de inicio y quién lo registró. La fila «Sin
- * envío» lleva los tres vacíos: no es un envío. Un envío sin documento (borrado después
- * del periodo) queda con los tres vacíos.
+ * resolver el número económico, la hora de inicio y quién lo registró. Los reportes sin
+ * vínculo NO se incluyen: el descargable es de envíos, y «Sin envío» no es un envío
+ * (la gráfica del tablero sí los muestra). Un envío sin documento (borrado después del
+ * periodo) queda con los tres vacíos.
  */
 export function filasCsvDeEnvios(
   estadisticas: EstadisticaEnvio[],
@@ -413,18 +414,20 @@ export function filasCsvDeEnvios(
       },
     ]),
   );
-  return estadisticas.map((e) => {
-    const doc = e.shipmentId === SIN_ENVIO ? undefined : porId.get(e.shipmentId);
-    return {
-      envioId: e.shipmentId,
-      horaInicio: doc?.horaInicio ?? '',
-      numeroEconomico: doc?.numeroEconomico ?? '',
-      registradoPor: doc?.registradoPor ?? '',
-      seguimientos: e.seguimientos,
-      validaciones: e.validaciones,
-      unidades: e.unidades.join('; '),
-    };
-  });
+  return estadisticas
+    .filter((e) => e.shipmentId !== SIN_ENVIO)
+    .map((e) => {
+      const doc = porId.get(e.shipmentId);
+      return {
+        envioId: e.shipmentId,
+        horaInicio: doc?.horaInicio ?? '',
+        numeroEconomico: doc?.numeroEconomico ?? '',
+        registradoPor: doc?.registradoPor ?? '',
+        seguimientos: e.seguimientos,
+        validaciones: e.validaciones,
+        unidades: e.unidades.join('; '),
+      };
+    });
 }
 
 /** CSV de envíos: una fila por envío, en el orden recibido. */

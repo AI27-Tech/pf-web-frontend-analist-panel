@@ -2,16 +2,16 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
-## 2026:12:01 — El CSV de envíos incluye las unidades que los siguieron
+## 2026:12:01 — El CSV de envíos incluye las unidades que los siguieron y omite los sin envío
 
-**Resumen:** el reporte «Envíos del periodo» suma una columna final «Unidades que hicieron Seguimiento»: los custodios distintos que participaron en los seguimientos de cada envío durante el periodo, sin repetir y en orden de aparición, separados por `; `. La fila «Sin envío» también la trae.
+**Resumen:** el reporte «Envíos del periodo» suma una columna final «Unidades que hicieron Seguimiento»: los custodios distintos que participaron en los seguimientos de cada envío durante el periodo, sin repetir y en orden de aparición, separados por `; `. Los seguimientos sin envío ya no entran en el descargable (no son un envío; la gráfica del tablero sí los sigue mostrando).
 
 **Cambios:**
 
 - `lib/datos/tipos.ts` y `features/reporte/agregadosEnvios.ts`: `EstadisticaEnvio` gana `unidades: string[]` y la derivación las junta sin repetir. Con prueba nueva.
-- `features/reporte/reportesCsv.ts` (+ tests): encabezado y columna nuevos; `ReportesModal.tsx` actualiza la descripción del reporte.
+- `features/reporte/reportesCsv.ts` (+ tests): encabezado y columna nuevos; la fila «Sin envío» se excluye del CSV; `ReportesModal.tsx` actualiza la descripción del reporte.
 - `lib/datos/metricasFirestore.ts` y `metricasMock.ts`: la lectura ligera de la tab Envíos llena `unidades: []` (no las muestra; el CSV las obtiene de la ruta del dashboard).
-- **Verificación:** 281 pruebas en 32 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+- **Verificación:** 282 pruebas en 32 archivos, 0 fallos; typecheck, prettier y eslint limpios.
 
 ## 2026:11:30 — La página de un envío: header del expediente y edición
 
