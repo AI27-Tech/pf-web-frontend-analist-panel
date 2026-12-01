@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AlertTriangle } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
+import { observarPerfil, type PerfilPanel } from '@/lib/datos/accesoPanel';
 import { listarMediosDelViaje } from '@/lib/datos/medios';
 import { obtenerViaje } from '@/lib/datos/viajes';
 
 import { ExpedienteDetalle } from '@/features/expediente/ExpedienteDetalle';
 import { ExpedienteDetalleSkeleton } from '@/features/expediente/ExpedienteDetalleSkeleton';
+import { CorregirVinculoModal } from '@/features/reporte/CorregirVinculoModal';
 
 export const Route = createFileRoute('/_privado/viajes/$id')({
   component: Pantalla_Expediente,
@@ -14,6 +17,10 @@ export const Route = createFileRoute('/_privado/viajes/$id')({
 
 function Pantalla_Expediente() {
   const { id } = Route.useParams();
+  const [perfil, setPerfil] = useState<PerfilPanel | null>(null);
+  const [agregando, setAgregando] = useState(false);
+
+  useEffect(() => observarPerfil(setPerfil), []);
 
   const consultaViaje = useQuery({
     queryKey: ['viaje', id],
@@ -58,12 +65,33 @@ function Pantalla_Expediente() {
     );
   }
 
+  const viaje = consultaViaje.data;
+  const esAnalista = perfil?.rol === 'analista';
+
   return (
-    <ExpedienteDetalle
-      viaje={consultaViaje.data}
-      medios={consultaMedios.data?.medios ?? []}
-      mediosError={consultaMedios.data?.error ?? null}
-      cargandoMedios={consultaMedios.isPending}
-    />
+    <>
+      <ExpedienteDetalle
+        viaje={viaje}
+        medios={consultaMedios.data?.medios ?? []}
+        mediosError={consultaMedios.data?.error ?? null}
+        cargandoMedios={consultaMedios.isPending}
+        onAgregarEnvio={esAnalista ? () => setAgregando(true) : undefined}
+      />
+
+      {agregando && (
+        <CorregirVinculoModal
+          seguimiento={{
+            id: viaje.id,
+            // El expediente no conoce la empresa del reporte: la valida el servidor al
+            // guardar, con los datos reales del documento.
+            clienteId: null,
+            placas: viaje.placas,
+            fechaLocal: viaje.fechaLocal,
+          }}
+          onCerrar={() => setAgregando(false)}
+          onGuardado={() => setAgregando(false)}
+        />
+      )}
+    </>
   );
 }

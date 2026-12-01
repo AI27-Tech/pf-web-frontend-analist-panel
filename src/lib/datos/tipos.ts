@@ -144,11 +144,14 @@ export interface EstadisticaUnidad {
 
 /** Estadísticas de un envío en el periodo, para la gráfica «envíos del periodo». Una
  *  entrada por Shipment ID (o «Sin envío» para los reportes sin vínculo); los
- *  descartados no cuentan y las validaciones son fotos más audios de sus seguimientos. */
+ *  descartados no cuentan y las validaciones son fotos más audios de sus seguimientos.
+ *  `unidades` son los custodios distintos que participaron en los seguimientos, en orden
+ *  de aparición. */
 export interface EstadisticaEnvio {
   shipmentId: string;
   seguimientos: number;
   validaciones: number;
+  unidades: string[];
 }
 
 /** Categoría de una etiqueta del catálogo (pf-app-custodio §5.1). */
