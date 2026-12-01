@@ -59,4 +59,16 @@ describe('ViajeCard · badge de subida incompleta', () => {
 
     expect(screen.queryByText('Subida incompleta')).not.toBeInTheDocument();
   });
+
+  it('un descartado muestra el badge Descartado', () => {
+    render(
+      <ViajeCard
+        viaje={crearViaje({ ciclo: 'DESCARTADO', motivoDescarte: 'Número económico equivocado' })}
+        onAbrir={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('Descartado')).toBeInTheDocument();
+    expect(screen.queryByText('Subida incompleta')).not.toBeInTheDocument();
+  });
 });

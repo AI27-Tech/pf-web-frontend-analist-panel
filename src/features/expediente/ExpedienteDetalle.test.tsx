@@ -76,4 +76,14 @@ describe('ExpedienteDetalle · aviso de subida incompleta', () => {
     await screen.findByText('YZ-498-LK');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('un descartado lo avisa con su motivo', async () => {
+    renderConRouter(
+      crearViaje({ ciclo: 'DESCARTADO', motivoDescarte: 'Número económico equivocado' }),
+    );
+
+    expect(
+      await screen.findByText(/fue descartado: Número económico equivocado/),
+    ).toBeInTheDocument();
+  });
 });
