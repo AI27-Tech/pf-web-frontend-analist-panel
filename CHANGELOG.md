@@ -2,6 +2,38 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:01 — Corrección del vínculo con toggle y select de envíos
+
+**Resumen:** el modal de corrección del vínculo cambia su control: «Mover a un envío» / «Sin envío» es ahora un toggle segmentado (el mismo lenguaje del selector de periodo) y el Shipment ID del destino se elige con el combobox doble de opciones (escribe o elige de la lista de envíos del rol). Elegir de la lista valida el destino al instante; un texto escrito a mano se valida al salir del campo. La regla de escritura auditada no cambia.
+
+**Cambios:**
+
+- `features/reporte/CorregirVinculoModal.tsx` (+ pruebas RTL nuevas): toggle segmentado y `OpcionesCombobox` con los Shipment IDs de `listarEnvios`; fuera el Input con botón «Buscar».
+- `features/envios/OpcionesCombobox.tsx`: prop `onElegir` para distinguir elegir de la lista de escribir.
+- **Verificación:** 287 pruebas en 33 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
+## 2026:12:01 — El expediente permite agregar el seguimiento a un envío
+
+**Resumen:** la pantalla de cada Seguimiento gana el botón «Agregar a envío», solo para el Analista: abre la corrección del vínculo (elegir un Shipment ID o «Sin envío») desde el expediente, para movimientos manuales o errores. Reusa el modal y la regla de escritura auditada ya existentes; el pre-chequeo de empresa se salta en esta pantalla porque el expediente no conoce el `clienteId`, y lo valida el servidor al guardar con los datos reales del reporte.
+
+**Cambios:**
+
+- `features/reporte/CorregirVinculoModal.tsx`: acepta un seguimiento mínimo (`clienteId` opcional) para poderse abrir desde el expediente.
+- `features/expediente/ExpedienteHeader.tsx` (+ tests) y `ExpedienteDetalle.tsx`: botón «Agregar a envío» con callback opcional.
+- `routes/_privado/viajes.$id.tsx`: monta el modal solo para el Analista.
+- **Verificación:** 284 pruebas en 32 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
+## 2026:12:01 — El CSV de envíos incluye las unidades que los siguieron y omite los sin envío
+
+**Resumen:** el reporte «Envíos del periodo» suma una columna final «Unidades que hicieron Seguimiento»: los custodios distintos que participaron en los seguimientos de cada envío durante el periodo, sin repetir y en orden de aparición, separados por `; `. Los seguimientos sin envío ya no entran en el descargable (no son un envío; la gráfica del tablero sí los sigue mostrando).
+
+**Cambios:**
+
+- `lib/datos/tipos.ts` y `features/reporte/agregadosEnvios.ts`: `EstadisticaEnvio` gana `unidades: string[]` y la derivación las junta sin repetir. Con prueba nueva.
+- `features/reporte/reportesCsv.ts` (+ tests): encabezado y columna nuevos; la fila «Sin envío» se excluye del CSV; `ReportesModal.tsx` actualiza la descripción del reporte.
+- `lib/datos/metricasFirestore.ts` y `metricasMock.ts`: la lectura ligera de la tab Envíos llena `unidades: []` (no las muestra; el CSV las obtiene de la ruta del dashboard).
+- **Verificación:** 282 pruebas en 32 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:11:30 — La página de un envío: header del expediente y edición
 
 **Resumen:** la página de un envío (tab «Envíos», clic en una tarjeta) ahora comparte el lenguaje del expediente de un seguimiento: breadcrumb hacia la lista, el Shipment ID como título y el botón «Exportar reporte PDF» (impresión del navegador). Además, solo el Analista ve «Editar envío», que abre el modal de edición de los tres campos corregibles (línea transportista, número económico e ID de bitácora); el Shipment ID es la llave y no se edita. El contenido sigue siendo `VistaEnvio`, la misma vista del reporte por `?envio=`.

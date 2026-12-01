@@ -23,7 +23,7 @@ function estadistica(
   seguimientos: number,
   validaciones: number,
 ): EstadisticaEnvio {
-  return { shipmentId, seguimientos, validaciones };
+  return { shipmentId, seguimientos, validaciones, unidades: [] };
 }
 
 describe('filasDeEnvios', () => {

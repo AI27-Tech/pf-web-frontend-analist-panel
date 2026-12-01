@@ -39,9 +39,9 @@ function crearViaje(sobrescribir: Partial<Viaje> = {}): Viaje {
 }
 
 /** `ExpedienteHeader` usa `<Link>`, que necesita un router montado alrededor. */
-function renderConRouter(viaje: Viaje) {
+function renderConRouter(viaje: Viaje, onAgregarEnvio?: () => void | undefined) {
   const rootRoute = createRootRoute({
-    component: () => <ExpedienteHeader viaje={viaje} />,
+    component: () => <ExpedienteHeader viaje={viaje} onAgregarEnvio={onAgregarEnvio} />,
   });
   const router = createRouter({
     routeTree: rootRoute,
@@ -86,5 +86,22 @@ describe('ExpedienteHeader', () => {
 
     expect(imprimir).toHaveBeenCalledTimes(1);
     imprimir.mockRestore();
+  });
+
+  it('sin callback no muestra el botón de agregar a envío', async () => {
+    renderConRouter(crearViaje());
+
+    await screen.findByRole('button', { name: /Exportar reporte PDF/i });
+    expect(screen.queryByRole('button', { name: /Agregar a envío/i })).not.toBeInTheDocument();
+  });
+
+  it('con callback muestra el botón y el clic lo invoca', async () => {
+    const onAgregarEnvio = vi.fn();
+    renderConRouter(crearViaje(), onAgregarEnvio);
+
+    const boton = await screen.findByRole('button', { name: /Agregar a envío/i });
+    await userEvent.click(boton);
+
+    expect(onAgregarEnvio).toHaveBeenCalledTimes(1);
   });
 });

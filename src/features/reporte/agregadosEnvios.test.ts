@@ -28,9 +28,19 @@ describe('estadisticasDeEnvios', () => {
     ];
 
     expect(estadisticasDeEnvios(porViaje)).toEqual([
-      { shipmentId: 'S-100', seguimientos: 2, validaciones: 4 },
-      { shipmentId: 'S-103', seguimientos: 1, validaciones: 0 },
+      { shipmentId: 'S-100', seguimientos: 2, validaciones: 4, unidades: ['u-1'] },
+      { shipmentId: 'S-103', seguimientos: 1, validaciones: 0, unidades: ['u-1'] },
     ]);
+  });
+
+  it('junta las unidades distintas en orden de aparición, sin repetir', () => {
+    const porViaje = [
+      fila({ id: 'r-1', shipmentId: 'S-100', custodios: ['Ana', 'Beto'] }),
+      fila({ id: 'r-2', shipmentId: 'S-100', custodios: ['Ana', 'Caro'] }),
+      fila({ id: 'r-3', shipmentId: 'S-100', custodios: [] }),
+    ];
+
+    expect(estadisticasDeEnvios(porViaje)[0]?.unidades).toEqual(['Ana', 'Beto', 'Caro']);
   });
 
   it('los descartados no cuentan', () => {
@@ -40,7 +50,7 @@ describe('estadisticasDeEnvios', () => {
     ];
 
     expect(estadisticasDeEnvios(porViaje)).toEqual([
-      { shipmentId: 'S-100', seguimientos: 1, validaciones: 5 },
+      { shipmentId: 'S-100', seguimientos: 1, validaciones: 5, unidades: ['u-1'] },
     ]);
   });
 
@@ -52,8 +62,8 @@ describe('estadisticasDeEnvios', () => {
     ];
 
     expect(estadisticasDeEnvios(porViaje)).toEqual([
-      { shipmentId: SIN_ENVIO, seguimientos: 2, validaciones: 3 },
-      { shipmentId: 'S-100', seguimientos: 1, validaciones: 0 },
+      { shipmentId: SIN_ENVIO, seguimientos: 2, validaciones: 3, unidades: ['u-1'] },
+      { shipmentId: 'S-100', seguimientos: 1, validaciones: 0, unidades: ['u-1'] },
     ]);
   });
 

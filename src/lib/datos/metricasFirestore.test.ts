@@ -503,7 +503,9 @@ describe('obtenerEstadisticasDeEnviosFirestore (tab Envíos, lectura ligera)', (
     vi.useRealTimers();
 
     expect(resultado.recortado).toBe(false);
-    expect(resultado.envios).toEqual([{ shipmentId: 'S-100', seguimientos: 4, validaciones: 15 }]);
+    expect(resultado.envios).toEqual([
+      { shipmentId: 'S-100', seguimientos: 4, validaciones: 15, unidades: [] },
+    ]);
   });
 
   it('cae a la lectura directa del periodo cuando las métricas diarias fallan', async () => {
@@ -528,7 +530,9 @@ describe('obtenerEstadisticasDeEnviosFirestore (tab Envíos, lectura ligera)', (
     vi.useRealTimers();
 
     expect(resultado.recortado).toBe(false);
-    expect(resultado.envios).toEqual([{ shipmentId: 'S-200', seguimientos: 1, validaciones: 1 }]);
+    expect(resultado.envios).toEqual([
+      { shipmentId: 'S-200', seguimientos: 1, validaciones: 1, unidades: [] },
+    ]);
   });
 
   it('un rango de solo hoy no lee métricas diarias', async () => {
@@ -552,6 +556,8 @@ describe('obtenerEstadisticasDeEnviosFirestore (tab Envíos, lectura ligera)', (
     vi.useRealTimers();
 
     expect(getDocsMock).toHaveBeenCalledTimes(1);
-    expect(resultado.envios).toEqual([{ shipmentId: 'S-300', seguimientos: 1, validaciones: 2 }]);
+    expect(resultado.envios).toEqual([
+      { shipmentId: 'S-300', seguimientos: 1, validaciones: 2, unidades: [] },
+    ]);
   });
 });

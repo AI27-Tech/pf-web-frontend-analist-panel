@@ -683,6 +683,9 @@ function acumularEnviosDeReportes(
       shipmentId: r.shipmentId,
       seguimientos: 0,
       validaciones: 0,
+      // La tab Envíos no muestra unidades; el CSV las obtiene de `estadisticasDeEnvios`
+      // sobre el registro por viaje del dashboard, que sí resuelve los nombres.
+      unidades: [],
     };
     entrada.seguimientos += 1;
     entrada.validaciones += r.fotos + r.audios;
@@ -716,6 +719,9 @@ export async function obtenerEstadisticasDeEnviosFirestore(
             shipmentId,
             seguimientos: 0,
             validaciones: 0,
+            // La consolidación diaria no guarda custodios por envío; la tab Envíos no
+            // los muestra y el CSV los resuelve por la ruta del dashboard.
+            unidades: [],
           };
           entrada.seguimientos += e.reportes;
           entrada.validaciones += e.validaciones;
