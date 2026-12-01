@@ -280,9 +280,13 @@ export function obtenerEstadisticasDeEnviosMock(
       shipmentId: viaje.shipmentId,
       seguimientos: 0,
       validaciones: 0,
+      unidades: [],
     };
     entrada.seguimientos += 1;
     entrada.validaciones += viaje.fotos + viaje.audios;
+    for (const nombre of viaje.custodios) {
+      if (nombre !== '' && !entrada.unidades.includes(nombre)) entrada.unidades.push(nombre);
+    }
     porShipment.set(viaje.shipmentId, entrada);
   }
   return Promise.resolve({ envios: [...porShipment.values()], recortado: false });

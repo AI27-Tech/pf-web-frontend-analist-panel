@@ -1,6 +1,6 @@
 import { Badge, Breadcrumb, Button } from '@ai27-tech/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { FileText } from 'lucide-react';
+import { FileText, PackagePlus } from 'lucide-react';
 
 import type { Viaje } from '@/lib/datos/tipos';
 
@@ -8,7 +8,8 @@ import { presentacionDeEstado } from '@/features/viajes/mapeoEstados';
 
 /**
  * Cabecera del expediente: breadcrumb hacia la lista, placas con sus estados
- * operativos, y la acción de exportar a PDF.
+ * operativos, y las acciones de exportar a PDF y, opcionalmente, agregar el seguimiento
+ * a un envío (solo el Analista la recibe).
  *
  * «Exportar reporte PDF» dispara la impresión del navegador (Ctrl+P): el PDF del
  * expediente ES la vista impresa, sin librería de por medio (docs/PLAN.md §8). La hoja
@@ -16,9 +17,11 @@ import { presentacionDeEstado } from '@/features/viajes/mapeoEstados';
  */
 export interface ExpedienteHeaderProps {
   viaje: Viaje;
+  /** Abre el modal de corrección del vínculo. Sin callback, el botón no aparece. */
+  onAgregarEnvio?: (() => void) | undefined;
 }
 
-export function ExpedienteHeader({ viaje }: ExpedienteHeaderProps) {
+export function ExpedienteHeader({ viaje, onAgregarEnvio }: ExpedienteHeaderProps) {
   const navigate = useNavigate();
 
   return (
@@ -57,14 +60,27 @@ export function ExpedienteHeader({ viaje }: ExpedienteHeaderProps) {
           })}
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => window.print()}
-          startIcon={<FileText size={16} strokeWidth={1.75} />}
-        >
-          Exportar reporte PDF
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onAgregarEnvio && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onAgregarEnvio}
+              startIcon={<PackagePlus size={16} strokeWidth={1.75} />}
+            >
+              Agregar a envío
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            startIcon={<FileText size={16} strokeWidth={1.75} />}
+          >
+            Exportar reporte PDF
+          </Button>
+        </div>
       </div>
     </header>
   );

@@ -4,11 +4,12 @@ import type { EstadisticaEnvio, FilaViaje } from '@/lib/datos/tipos';
 export const SIN_ENVIO = 'Sin envío';
 
 /**
- * Envíos del periodo para la gráfica del tablero: una entrada por Shipment ID (o
- * «Sin envío» para los reportes sin vínculo). Los descartados no cuentan; las
- * validaciones son las fotos más los audios de los seguimientos contados, el mismo
- * número que ya muestra «Registro por viaje». Ordenado por validaciones y luego
- * seguimientos, descendente.
+ * Envíos del periodo para la gráfica del tablero y el CSV de envíos: una entrada por
+ * Shipment ID (o «Sin envío» para los reportes sin vínculo). Los descartados no cuentan;
+ * las validaciones son las fotos más los audios de los seguimientos contados, el mismo
+ * número que ya muestra «Registro por viaje». `unidades` junta los custodios distintos
+ * que participaron, sin repetir y en orden de aparición. Ordenado por validaciones y
+ * luego seguimientos, descendente.
  */
 export function estadisticasDeEnvios(porViaje: FilaViaje[]): EstadisticaEnvio[] {
   const porEnvio = new Map<string, EstadisticaEnvio>();
@@ -19,9 +20,13 @@ export function estadisticasDeEnvios(porViaje: FilaViaje[]): EstadisticaEnvio[] 
       shipmentId: clave,
       seguimientos: 0,
       validaciones: 0,
+      unidades: [],
     };
     actual.seguimientos += 1;
     actual.validaciones += viaje.fotos + viaje.audios;
+    for (const nombre of viaje.custodios) {
+      if (nombre !== '' && !actual.unidades.includes(nombre)) actual.unidades.push(nombre);
+    }
     porEnvio.set(clave, actual);
   }
   return [...porEnvio.values()].sort(

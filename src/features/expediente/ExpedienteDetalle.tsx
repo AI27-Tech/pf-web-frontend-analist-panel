@@ -14,6 +14,8 @@ export interface ExpedienteDetalleProps {
   medios: Medio[];
   mediosError?: string | null;
   cargandoMedios?: boolean;
+  /** Abre el modal de corrección del vínculo (solo el Analista la recibe). */
+  onAgregarEnvio?: (() => void) | undefined;
 }
 
 export function ExpedienteDetalle({
@@ -21,10 +23,11 @@ export function ExpedienteDetalle({
   medios,
   mediosError = null,
   cargandoMedios = false,
+  onAgregarEnvio,
 }: ExpedienteDetalleProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ExpedienteHeader viaje={viaje} />
+      <ExpedienteHeader viaje={viaje} onAgregarEnvio={onAgregarEnvio} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-4 sm:px-8 sm:py-6">
         <ExpedienteResumenCards viaje={viaje} />
