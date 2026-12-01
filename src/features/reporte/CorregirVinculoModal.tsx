@@ -207,7 +207,7 @@ export function CorregirVinculoModal({
           )}
         </div>
       ) : (
-        <p role="note" className="text-text-muted mt-4 text-xs">
+        <p role="note" className="text-text-muted mt-6 text-xs">
           El seguimiento quedará sin envío y saldrá de los totales de su envío actual.
         </p>
       )}
