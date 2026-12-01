@@ -270,41 +270,41 @@ describe('CSV de envíos del periodo', () => {
     },
   ];
 
-  it('arma una fila por envío con las seis columnas, con la hora de inicio resuelta', () => {
+  it('arma una fila por envío con las siete columnas, con la hora de inicio resuelta', () => {
     const conHora: Envio = {
       ...envios[0]!,
       createdAtServer: new Date('2026-11-26T17:55:00-06:00'),
     };
     const filas = filasCsvDeEnvios(
       [
-        { shipmentId: 'S-100', seguimientos: 2, validaciones: 4 },
-        { shipmentId: SIN_ENVIO, seguimientos: 1, validaciones: 3 },
+        { shipmentId: 'S-100', seguimientos: 2, validaciones: 4, unidades: ['Ana', 'Beto'] },
+        { shipmentId: SIN_ENVIO, seguimientos: 1, validaciones: 3, unidades: ['Carla'] },
       ],
       [conHora],
     );
 
     expect(lineas(enviosPeriodoACsv(filas))).toEqual([
-      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones',
-      'S-100,2026-11-26 17:55,042,checklist@colgate.mx,2,4',
-      'Sin envío,,,,1,3',
+      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones,Unidades que hicieron Seguimiento',
+      'S-100,2026-11-26 17:55,042,checklist@colgate.mx,2,4,Ana; Beto',
+      'Sin envío,,,,1,3,Carla',
     ]);
   });
 
   it('un envío sin documento queda con hora, económico y registrante vacíos', () => {
     const filas = filasCsvDeEnvios(
-      [{ shipmentId: 'S-999', seguimientos: 1, validaciones: 0 }],
+      [{ shipmentId: 'S-999', seguimientos: 1, validaciones: 0, unidades: [] }],
       envios,
     );
 
     expect(lineas(enviosPeriodoACsv(filas))).toEqual([
-      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones',
-      'S-999,,,,1,0',
+      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones,Unidades que hicieron Seguimiento',
+      'S-999,,,,1,0,',
     ]);
   });
 
   it('lista vacía devuelve sólo los encabezados', () => {
     expect(lineas(enviosPeriodoACsv([]))).toEqual([
-      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones',
+      'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones,Unidades que hicieron Seguimiento',
     ]);
   });
 });

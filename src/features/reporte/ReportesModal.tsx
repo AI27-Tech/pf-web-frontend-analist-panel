@@ -300,7 +300,7 @@ export function ReportesModal({
 
       <ItemReporte
         titulo="Envíos del periodo"
-        descripcion="Una fila por envío: Shipment ID, número económico, quién lo registró, cantidad de seguimientos y total de validaciones. Los reportes sin envío se agrupan en una fila «Sin envío»."
+        descripcion="Una fila por envío: Shipment ID, hora de inicio, número económico, quién lo registró, cantidad de seguimientos, total de validaciones y las unidades que le hicieron seguimiento. Los reportes sin envío se agrupan en una fila «Sin envío»."
       >
         <div>
           <Button

@@ -361,6 +361,7 @@ const ENCABEZADOS_ENVIOS = [
   'Registrado por',
   'Cantidad de seguimientos',
   'Total de validaciones',
+  'Unidades que hicieron Seguimiento',
 ] as const;
 
 /** Fila del CSV de envíos, con el número económico y la hora de inicio ya resueltos. */
@@ -373,6 +374,8 @@ export interface FilaCsvEnvio {
   registradoPor: string;
   seguimientos: number;
   validaciones: number;
+  /** Custodios distintos que siguieron el envío en el periodo, separados por `; `. */
+  unidades: string;
 }
 
 /** Hora de inicio del envío en zona de México: `YYYY-MM-DD HH:mm`. Vacía sin fecha. */
@@ -419,6 +422,7 @@ export function filasCsvDeEnvios(
       registradoPor: doc?.registradoPor ?? '',
       seguimientos: e.seguimientos,
       validaciones: e.validaciones,
+      unidades: e.unidades.join('; '),
     };
   });
 }
@@ -434,6 +438,7 @@ export function enviosPeriodoACsv(filas: FilaCsvEnvio[]): string {
       f.registradoPor,
       f.seguimientos,
       f.validaciones,
+      f.unidades,
     ]),
   );
 }
