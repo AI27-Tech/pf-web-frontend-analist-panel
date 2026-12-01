@@ -2,6 +2,16 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:01 — Corrección del vínculo con toggle y select de envíos
+
+**Resumen:** el modal de corrección del vínculo cambia su control: «Mover a un envío» / «Sin envío» es ahora un toggle segmentado (el mismo lenguaje del selector de periodo) y el Shipment ID del destino se elige con el combobox doble de opciones (escribe o elige de la lista de envíos del rol). Elegir de la lista valida el destino al instante; un texto escrito a mano se valida al salir del campo. La regla de escritura auditada no cambia.
+
+**Cambios:**
+
+- `features/reporte/CorregirVinculoModal.tsx` (+ pruebas RTL nuevas): toggle segmentado y `OpcionesCombobox` con los Shipment IDs de `listarEnvios`; fuera el Input con botón «Buscar».
+- `features/envios/OpcionesCombobox.tsx`: prop `onElegir` para distinguir elegir de la lista de escribir.
+- **Verificación:** 287 pruebas en 33 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:12:01 — El expediente permite agregar el seguimiento a un envío
 
 **Resumen:** la pantalla de cada Seguimiento gana el botón «Agregar a envío», solo para el Analista: abre la corrección del vínculo (elegir un Shipment ID o «Sin envío») desde el expediente, para movimientos manuales o errores. Reusa el modal y la regla de escritura auditada ya existentes; el pre-chequeo de empresa se salta en esta pantalla porque el expediente no conoce el `clienteId`, y lo valida el servidor al guardar con los datos reales del reporte.

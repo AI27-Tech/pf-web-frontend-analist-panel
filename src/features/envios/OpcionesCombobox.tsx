@@ -28,6 +28,8 @@ export interface OpcionesComboboxProps {
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   /** Corregir ortografía en el campo; desactivarlo para códigos normalizados. */
   spellCheck?: boolean;
+  /** Se invoca SOLO al elegir una opción de la lista (nunca con «Usar lo escrito»). */
+  onElegir?: (valor: string) => void;
 }
 
 /**
@@ -54,6 +56,7 @@ export function OpcionesCombobox({
   transformar,
   autoCapitalize,
   spellCheck,
+  onElegir,
 }: OpcionesComboboxProps) {
   const idLista = useId();
   const [abierto, setAbierto] = useState(false);
@@ -86,7 +89,10 @@ export function OpcionesCombobox({
   function confirmar(indice: number) {
     // La fila de texto libre no cambia el valor: ya es el que está en el campo.
     const elegida = filtradas[indice];
-    if (elegida !== undefined) onChange(elegida);
+    if (elegida !== undefined) {
+      onChange(elegida);
+      onElegir?.(elegida);
+    }
     cerrar();
   }
 

@@ -1,14 +1,18 @@
-import { Button, FormField, Input, Modal } from '@ai27-tech/ui';
+import { Button, FormField, Modal } from '@ai27-tech/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { corregirVinculacion, obtenerEnvio } from '@/lib/datos/envios';
+import { corregirVinculacion, listarEnvios, obtenerEnvio } from '@/lib/datos/envios';
 import type { Envio } from '@/lib/datos/tipos';
 
+import { OpcionesCombobox } from '@/features/envios/OpcionesCombobox';
+
 /**
- * Corrección del vínculo de un seguimiento, sólo para el Analista. Elige un destino por
- * Shipment ID o «Sin envío»; antes de guardar muestra a qué envío se mueve el seguimiento
- * y advierte que los totales de ambos cambian. El destino inexistente o de otra empresa
- * deshabilita el guardado; la autorización real la da la regla de 01.
+ * Corrección del vínculo de un seguimiento, sólo para el Analista. Un toggle elige el
+ * destino: «Mover a un envío» (Shipment ID elegido de la lista o escrito a mano) o «Sin
+ * envío». Antes de guardar muestra a qué envío se mueve el seguimiento y advierte que los
+ * totales de ambos cambian. El destino inexistente o de otra empresa deshabilita el
+ * guardado; la autorización real la da la regla de 01.
  *
  * El seguimiento entra en su forma mínima: desde la vista del envío trae `clienteId` y el
  * pre-chequeo de empresa se hace al buscar; desde el expediente no lo conoce (`null`) y la
@@ -28,6 +32,11 @@ export interface CorregirVinculoModalProps {
   onGuardado: () => void;
 }
 
+const OPCIONES_DESTINO = [
+  { id: 'envio', label: 'Mover a un envío' },
+  { id: 'sin', label: 'Sin envío' },
+] as const;
+
 export function CorregirVinculoModal({
   seguimiento,
   onCerrar,
@@ -40,6 +49,16 @@ export function CorregirVinculoModal({
   const [errorDestino, setErrorDestino] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
+
+  // Los envíos del rol alimentan el combobox; el texto libre sigue permitido por si el
+  // analista conoce un Shipment ID que no salió en la lista.
+  const enviosQuery = useQuery({
+    queryKey: ['envios'],
+    queryFn: () => listarEnvios(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  const opciones = (enviosQuery.data ?? []).map((envio) => envio.shipmentId);
 
   async function validarDestino(valor: string): Promise<void> {
     setBuscando(true);
@@ -59,6 +78,20 @@ export function CorregirVinculoModal({
     } finally {
       setBuscando(false);
     }
+  }
+
+  // Al elegir de la lista el valor es un envío conocido: se valida de inmediato. Al
+  // escribir, el destino se valida al salir del campo.
+  function alEscribir(valor: string): void {
+    setTexto(valor);
+    setDestino(null);
+    setErrorDestino(null);
+    setMensaje(null);
+  }
+
+  function alSalirCampo(): void {
+    if (texto.trim() === '' || texto === destino?.shipmentId) return;
+    void validarDestino(texto);
   }
 
   async function guardar(): Promise<void> {
@@ -104,52 +137,52 @@ export function CorregirVinculoModal({
         {seguimiento.fechaLocal}
       </p>
 
-      <div className="mt-4 flex gap-2" role="radiogroup" aria-label="Destino del vínculo">
-        <Button
-          type="button"
-          variant={modo === 'envio' ? 'primary' : 'outline'}
-          role="radio"
-          aria-checked={modo === 'envio'}
-          onClick={() => {
-            setModo('envio');
-            setMensaje(null);
-          }}
-        >
-          Mover a un envío
-        </Button>
-        <Button
-          type="button"
-          variant={modo === 'sin' ? 'primary' : 'outline'}
-          role="radio"
-          aria-checked={modo === 'sin'}
-          onClick={() => {
-            setModo('sin');
-            setMensaje(null);
-          }}
-        >
-          Sin envío
-        </Button>
+      {/* Toggle de destino: el mismo lenguaje del selector de periodo del reporte. */}
+      <div
+        role="group"
+        aria-label="Destino del vínculo"
+        className="border-border mt-4 flex w-fit items-center gap-0.5 rounded-md border p-0.5"
+      >
+        {OPCIONES_DESTINO.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              setModo(id);
+              setMensaje(null);
+            }}
+            aria-pressed={modo === id}
+            className={
+              modo === id
+                ? 'bg-accent text-on-accent rounded px-3 py-1 text-sm font-medium'
+                : 'text-text-muted hover:text-text rounded px-3 py-1 text-sm'
+            }
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {modo === 'envio' ? (
         <div className="mt-4 space-y-3">
-          <div className="flex items-end gap-2">
-            <FormField label="Shipment ID del destino">
-              <Input
-                placeholder="S-103"
-                value={texto}
-                onChange={(evento) => setTexto(evento.target.value)}
-              />
-            </FormField>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!texto.trim() || buscando}
-              onClick={() => void validarDestino(texto)}
-            >
-              {buscando ? 'Buscando…' : 'Buscar'}
-            </Button>
-          </div>
+          <FormField label="Shipment ID del destino">
+            <OpcionesCombobox
+              value={texto}
+              onChange={alEscribir}
+              onBlur={alSalirCampo}
+              onElegir={(valor) => {
+                setTexto(valor);
+                void validarDestino(valor);
+              }}
+              opciones={opciones}
+              maxLength={10}
+              ariaLabelLista="Shipment IDs"
+              placeholder={
+                enviosQuery.isPending ? 'Cargando envíos…' : 'Busca o escribe un Shipment ID'
+              }
+            />
+          </FormField>
+          {buscando && <p className="text-text-muted text-xs">Buscando…</p>}
           {errorDestino && (
             <p role="alert" className="text-xs text-red-400">
               {errorDestino}
