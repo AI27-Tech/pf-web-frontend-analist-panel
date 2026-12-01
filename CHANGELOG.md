@@ -2,6 +2,17 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:01 — El expediente permite agregar el seguimiento a un envío
+
+**Resumen:** la pantalla de cada Seguimiento gana el botón «Agregar a envío», solo para el Analista: abre la corrección del vínculo (elegir un Shipment ID o «Sin envío») desde el expediente, para movimientos manuales o errores. Reusa el modal y la regla de escritura auditada ya existentes; el pre-chequeo de empresa se salta en esta pantalla porque el expediente no conoce el `clienteId`, y lo valida el servidor al guardar con los datos reales del reporte.
+
+**Cambios:**
+
+- `features/reporte/CorregirVinculoModal.tsx`: acepta un seguimiento mínimo (`clienteId` opcional) para poderse abrir desde el expediente.
+- `features/expediente/ExpedienteHeader.tsx` (+ tests) y `ExpedienteDetalle.tsx`: botón «Agregar a envío» con callback opcional.
+- `routes/_privado/viajes.$id.tsx`: monta el modal solo para el Analista.
+- **Verificación:** 284 pruebas en 32 archivos, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:12:01 — El CSV de envíos incluye las unidades que los siguieron y omite los sin envío
 
 **Resumen:** el reporte «Envíos del periodo» suma una columna final «Unidades que hicieron Seguimiento»: los custodios distintos que participaron en los seguimientos de cada envío durante el periodo, sin repetir y en orden de aparición, separados por `; `. Los seguimientos sin envío ya no entran en el descargable (no son un envío; la gráfica del tablero sí los sigue mostrando).

@@ -2,16 +2,27 @@ import { Button, FormField, Input, Modal } from '@ai27-tech/ui';
 import { useState } from 'react';
 
 import { corregirVinculacion, obtenerEnvio } from '@/lib/datos/envios';
-import type { Envio, EnvioSeguimiento } from '@/lib/datos/tipos';
+import type { Envio } from '@/lib/datos/tipos';
 
 /**
  * Corrección del vínculo de un seguimiento, sólo para el Analista. Elige un destino por
  * Shipment ID o «Sin envío»; antes de guardar muestra a qué envío se mueve el seguimiento
  * y advierte que los totales de ambos cambian. El destino inexistente o de otra empresa
  * deshabilita el guardado; la autorización real la da la regla de 01.
+ *
+ * El seguimiento entra en su forma mínima: desde la vista del envío trae `clienteId` y el
+ * pre-chequeo de empresa se hace al buscar; desde el expediente no lo conoce (`null`) y la
+ * validación de empresa la hace el servidor al guardar, con los datos reales del reporte.
  */
+export interface SeguimientoParaCorregir {
+  id: string;
+  clienteId: string | null;
+  placas: string;
+  fechaLocal: string;
+}
+
 export interface CorregirVinculoModalProps {
-  seguimiento: EnvioSeguimiento;
+  seguimiento: SeguimientoParaCorregir;
   onCerrar: () => void;
   /** El vínculo ya se guardó: la vista del envío debe releer. */
   onGuardado: () => void;
@@ -40,7 +51,7 @@ export function CorregirVinculoModal({
         setErrorDestino('No encontramos el envío.');
         return;
       }
-      if (envio.clienteId !== seguimiento.clienteId) {
+      if (seguimiento.clienteId !== null && envio.clienteId !== seguimiento.clienteId) {
         setErrorDestino('El envío es de otra empresa.');
         return;
       }
