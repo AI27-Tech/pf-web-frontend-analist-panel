@@ -227,16 +227,33 @@ export async function listarMediosDeCustodioEnPeriodo(
 }
 
 /**
+ * Caché de URLs de descarga por ruta de Storage. Las URLs de Firebase con token no
+ * expiran, así que resolver la misma ruta dos veces es trabajo repetido: la galería y el
+ * expediente re-resuelven al paginar o volver a la vista. Vive mientras dure la sesión
+ * (se limpia al recargar); cada entrada es una cadena, no el archivo.
+ */
+const cacheUrls = new Map<string, string>();
+
+function urlDeRuta(ruta: string): Promise<string> {
+  const cached = cacheUrls.get(ruta);
+  if (cached !== undefined) return Promise.resolve(cached);
+  return getDownloadURL(ref(storage, ruta)).then((url) => {
+    cacheUrls.set(ruta, url);
+    return url;
+  });
+}
+
+/**
  * URL del archivo a tamaño completo, para el visor.
  *
  * El visor SIEMPRE usa ésta, nunca la miniatura: la miniatura es de 320px y el valor
  * del panel es poder leer lo que hay dentro de la foto. Ver docs/PLAN.md §5.
  */
 export function urlOriginal(medio: Medio): Promise<string> {
-  return getDownloadURL(ref(storage, medio.rutaOriginal));
+  return urlDeRuta(medio.rutaOriginal);
 }
 
 /** URL de la miniatura, sólo para rejillas y tiras de previsualización. */
 export function urlMiniatura(medio: Medio): Promise<string> {
-  return getDownloadURL(ref(storage, medio.rutaMiniatura ?? medio.rutaOriginal));
+  return urlDeRuta(medio.rutaMiniatura ?? medio.rutaOriginal);
 }

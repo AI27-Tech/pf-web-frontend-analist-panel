@@ -26,7 +26,16 @@ vi.mock('./custodios', () => ({
   enriquecerMediosConNombres: vi.fn((medios: unknown[]) => Promise.resolve([...medios])),
 }));
 
-import { listarMedios, listarMediosDeCustodioEnPeriodo, listarMediosDelViaje } from './medios';
+import { getDownloadURL } from 'firebase/storage';
+
+import {
+  aMedio,
+  listarMedios,
+  listarMediosDeCustodioEnPeriodo,
+  listarMediosDelViaje,
+  urlMiniatura,
+  urlOriginal,
+} from './medios';
 
 /** Documento con la forma real de `medios` (pf-app-custodio §5.1), con `etiquetas` array. */
 function docReal(overrides: Record<string, unknown> = {}) {
@@ -279,5 +288,22 @@ describe('listarMediosDeCustodioEnPeriodo', () => {
 
     expect(r).toEqual({ medios: [], recortado: false });
     expect(getDocsMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('urlMiniatura / urlOriginal (caché por ruta de Storage)', () => {
+  it('resuelve cada ruta una sola vez y reutiliza la URL cacheada', async () => {
+    const medio = aMedio('m-cache', docReal().data());
+    vi.mocked(getDownloadURL).mockClear();
+    vi.mocked(getDownloadURL)
+      .mockResolvedValueOnce('https://storage/min.jpg')
+      .mockResolvedValueOnce('https://storage/original.jpg');
+
+    // Dos llamadas a la miniatura y dos al original: una sola resolución por ruta.
+    expect(await urlMiniatura(medio)).toBe('https://storage/min.jpg');
+    expect(await urlMiniatura(medio)).toBe('https://storage/min.jpg');
+    expect(await urlOriginal(medio)).toBe('https://storage/original.jpg');
+    expect(await urlOriginal(medio)).toBe('https://storage/original.jpg');
+    expect(getDownloadURL).toHaveBeenCalledTimes(2);
   });
 });
