@@ -190,6 +190,27 @@ describe('listarMedios (galería)', () => {
     expect(recortado).toBe(false);
   });
 
+  it('con número económico acota la lectura de la unidad completa y marca recorte', async () => {
+    // Muchos archivos de la unidad, todos fuera del periodo: `leidos` no crece, así que
+    // sin tope de lectura se consumiría la historia completa de la unidad.
+    const fueraDePeriodo = Array.from({ length: 500 }, (_, i) => ({
+      ...docReal({ fechaLocal: '2026-08-01' }),
+      id: `u-${i}`,
+    }));
+    getDocsMock.mockResolvedValue({ docs: fueraDePeriodo });
+
+    const { medios, recortado } = await listarMedios({
+      desde: '2026-09-01',
+      hasta: '2026-09-30',
+      placas: '807Y453REAL',
+    });
+
+    expect(medios).toHaveLength(0);
+    expect(recortado).toBe(true);
+    // Acotado al tope de unidad (5000 / 500 por página = 10 lecturas), no infinito.
+    expect(getDocsMock.mock.calls.length).toBeLessThanOrEqual(10);
+  });
+
   it('devuelve lo más reciente primero, aunque la consulta lea cada día de forma ascendente', async () => {
     const captura = (iso: string) => ({ toDate: () => new Date(iso) });
     getDocsMock.mockResolvedValue({
