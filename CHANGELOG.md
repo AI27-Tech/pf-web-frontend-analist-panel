@@ -2,6 +2,20 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:02 — Auditoría del panel (lote 2: hallazgos 14–19)
+
+**Resumen:** seis hallazgos más de la auditoría, en commits separados sobre la misma rama del lote 1. Detalles que evitan mensajes confusos, lecturas de más y un deploy sin probar.
+
+**Cambios:**
+
+- **Validación de destino (14):** `CorregirVinculoModal` avisa el fallo de red al validar un Shipment ID (antes quedaba el guardado deshabilitado sin mensaje) y descarta respuestas tardías con un contador de validación. Con prueba.
+- **Formateadores de hora (15):** `horaDelDia`, `horaLocal`/`horaLocalConSegundos`, `formatoHoraInicio` y `fechaHoraDeViaje` construyen su `Intl.DateTimeFormat` una sola vez (módulo), no por cada elemento de un bucle de hasta miles.
+- **Búsqueda de la galería (16):** reutiliza `normalizar` (sin acentos ni mayúsculas) vía el helper puro `coincideBusqueda`, igual que Seguimientos: «perez» encuentra «Pérez». Con pruebas.
+- **Lectura de la galería por número económico (17):** acota la lectura de la unidad completa al tope de unidad (5000 documentos) y marca recorte; antes leía la historia completa de la unidad sin tope. Con prueba.
+- **Recorte de la vista de envío (18):** distingue «justo el tope» de «más que el tope» (lee TOPE+1); un envío con exactamente 5000 archivos ya no avisa un recorte inexistente. Con pruebas.
+- **Deploy (19):** `deploy.yml` corre `pnpm test` antes del build, así un push directo a `pf-wfap-m` no publica código sin probar.
+- **Verificación:** suite completa, typecheck, prettier, eslint y build de producción limpios.
+
 ## 2026:12:02 — Registro de envío: Shipment ID de 9 o 10 dígitos y bitácora de texto libre
 
 **Resumen:** el formulario de Registrar envío (Checklist) y la edición de envío aceptan Shipment IDs de 9 o 10 dígitos (antes exactamente 10) y el ID de bitácora pasa a texto libre de hasta 120 caracteres, sin el prefijo `AB` ni el formato de 7 dígitos. La bitácora conserva mayúsculas y minúsculas tal como se escribe; al enviar se recortan los espacios al borde y se colapsan los repetidos, igual que la línea transportista. Sigue siendo obligatoria. El servidor (`pf-infra-firebase`) repite estas mismas reglas.
