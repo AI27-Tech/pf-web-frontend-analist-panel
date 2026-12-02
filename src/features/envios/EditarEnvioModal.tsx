@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { editarEnvio, type CausaFalloEdicion } from '@/lib/datos/envios';
 import type { Envio } from '@/lib/datos/tipos';
 import {
-  LONGITUD_BITACORA,
   normalizarBitacora,
   normalizarEconomico,
+  TOPE_BITACORA,
   TOPE_LINEA_TRANSPORTISTA,
   validarEnvio,
 } from '@/lib/datos/reglasEnvio';
@@ -144,17 +144,16 @@ export function EditarEnvioModal({ envio, onCerrar, onGuardado }: EditarEnvioMod
             error={errorVisible('bitacoraLegacyId')}
             helpText={
               <span className="cifras-tabulares">
-                {bitacora.length}/{LONGITUD_BITACORA} caracteres (AB + 7 dígitos)
+                {bitacora.length}/{TOPE_BITACORA} caracteres
               </span>
             }
           >
             <Input
               type="text"
               autoComplete="off"
-              autoCapitalize="characters"
               spellCheck={false}
-              placeholder="AB8398334"
-              maxLength={LONGITUD_BITACORA}
+              placeholder="Referencia de bitácora"
+              maxLength={TOPE_BITACORA}
               value={bitacora}
               state={errorVisible('bitacoraLegacyId') ? 'error' : undefined}
               disabled={guardando}

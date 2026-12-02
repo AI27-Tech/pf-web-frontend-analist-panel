@@ -48,8 +48,10 @@ describe('normalizarShipmentId', () => {
 });
 
 describe('normalizarBitacora', () => {
-  it('pone mayúsculas, quita símbolos y corta en 9', () => {
-    expect(normalizarBitacora('ab-8398334xx')).toBe('AB8398334');
+  it('conserva el texto libre (mayúsculas, minúsculas y símbolos) y corta en 120', () => {
+    expect(normalizarBitacora('ab-8398334xx')).toBe('ab-8398334xx');
+    expect(normalizarBitacora('Ref. Libre / 123')).toBe('Ref. Libre / 123');
+    expect(normalizarBitacora('x'.repeat(130))).toHaveLength(120);
   });
 });
 
@@ -73,25 +75,31 @@ describe('validarEnvio', () => {
     ]);
   });
 
-  it('el Shipment ID exige exactamente 10 dígitos', () => {
-    expect(validarEnvio({ ...VALIDO, shipmentId: '700188600' }).shipmentId).toMatch(/10 dígitos/);
+  it('el Shipment ID exige 9 o 10 dígitos', () => {
+    // 9 dígitos: válido.
+    expect(validarEnvio({ ...VALIDO, shipmentId: '700188600' }).shipmentId).toBeUndefined();
+    // 10 dígitos: válido.
+    expect(validarEnvio({ ...VALIDO, shipmentId: '7001886000' }).shipmentId).toBeUndefined();
+    // 8 dígitos, 11 dígitos y con letras: inválidos.
+    expect(validarEnvio({ ...VALIDO, shipmentId: '70018860' }).shipmentId).toMatch(
+      /9 o 10 dígitos/,
+    );
     expect(validarEnvio({ ...VALIDO, shipmentId: '70018860001' }).shipmentId).toBeDefined();
     expect(validarEnvio({ ...VALIDO, shipmentId: '70018860AB' }).shipmentId).toBeDefined();
   });
 
-  it('la bitácora exige AB y 7 dígitos', () => {
-    expect(
-      validarEnvio({ ...VALIDO, bitacoraLegacyId: 'AB839833' }).bitacoraLegacyId,
-    ).toBeDefined();
-    expect(
-      validarEnvio({ ...VALIDO, bitacoraLegacyId: 'XY8398334' }).bitacoraLegacyId,
-    ).toBeDefined();
-    expect(
-      validarEnvio({ ...VALIDO, bitacoraLegacyId: 'AB83983AB' }).bitacoraLegacyId,
-    ).toBeDefined();
-    expect(
-      validarEnvio({ ...VALIDO, bitacoraLegacyId: 'ab8398334' }).bitacoraLegacyId,
-    ).toBeDefined();
+  it('la bitácora es texto libre obligatorio, con tope de 120', () => {
+    // Cualquier texto no vacío cuenta, sin formato impuesto.
+    for (const libre of ['AB8398334', 'XY8398334', 'ab8398334', 'Ref. Libre / 123']) {
+      expect(validarEnvio({ ...VALIDO, bitacoraLegacyId: libre }).bitacoraLegacyId).toBeUndefined();
+    }
+    // Vacía o solo espacios: obligatoria.
+    expect(validarEnvio({ ...VALIDO, bitacoraLegacyId: '' }).bitacoraLegacyId).toBeDefined();
+    expect(validarEnvio({ ...VALIDO, bitacoraLegacyId: '   ' }).bitacoraLegacyId).toBeDefined();
+    // Más de 120 caracteres: fuera del tope.
+    expect(validarEnvio({ ...VALIDO, bitacoraLegacyId: 'x'.repeat(121) }).bitacoraLegacyId).toMatch(
+      /120 caracteres/,
+    );
   });
 
   it('una línea transportista de solo espacios no cuenta', () => {
@@ -112,6 +120,11 @@ describe('normalizarDatosEnvio', () => {
     });
     expect(resultado.numeroEconomico).toBe('042');
     expect(resultado.lineaTransportista).toBe('Transportes del Norte');
+  });
+
+  it('la bitácora conserva mayúsculas/minúsculas y recorta y colapsa espacios', () => {
+    const resultado = normalizarDatosEnvio({ ...VALIDO, bitacoraLegacyId: '  Ref   Libre / 123 ' });
+    expect(resultado.bitacoraLegacyId).toBe('Ref Libre / 123');
   });
 });
 
