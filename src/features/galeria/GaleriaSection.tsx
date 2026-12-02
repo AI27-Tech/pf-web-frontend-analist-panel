@@ -40,6 +40,8 @@ import { listarPlacas } from '@/lib/datos/viajes';
 import { rangoDeAtajo, type Atajo, type RangoFechas } from '@/lib/formato/fechas';
 import { formatearBytes, horaLocal, horaLocalConSegundos } from '@/lib/formato/tamano';
 
+import { coincideBusqueda } from './buscarMedios';
+
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const INITIAL_PAGE_SIZE = 25;
 
@@ -223,20 +225,10 @@ export function GaleriaSection() {
     )
       return false;
 
-    // Aplicar búsqueda (buscar en etiquetas, comentario, placas y custodio por
-    // nombre o UID; el filtro de custodio muestra el nombre, así que la búsqueda
-    // también debe encontrar por nombre y no solo por UID).
-    if (busquedaEnCliente) {
-      const searchLower = busquedaEnCliente.toLowerCase();
-      const etiquetasJoined = (medio.etiquetas || []).join(', ').toLowerCase();
-      const hayCoincidencia =
-        etiquetasJoined.includes(searchLower) ||
-        (medio.comentario?.toLowerCase().includes(searchLower) ?? false) ||
-        (medio.placas?.toLowerCase().includes(searchLower) ?? false) ||
-        (medio.custodioNombre?.toLowerCase().includes(searchLower) ?? false) ||
-        (medio.custodioUid?.toLowerCase().includes(searchLower) ?? false);
-      if (!hayCoincidencia) return false;
-    }
+    // Aplicar búsqueda (etiquetas, comentario, placas y custodio por nombre o UID). El
+    // criterio es normalizado sin acentos ni mayúsculas, igual que el filtro de
+    // Seguimientos: «perez» encuentra «Pérez». Ver `coincideBusqueda`.
+    if (busquedaEnCliente && !coincideBusqueda(medio, busquedaEnCliente)) return false;
 
     return true;
   };
