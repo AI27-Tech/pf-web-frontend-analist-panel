@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { EncabezadoPagina } from '@/components/EncabezadoPagina';
 import type { FiltrosViaje } from '@/lib/datos/tipos';
-import { listarPlacas, listarUnidades, listarViajes } from '@/lib/datos/viajes';
+import { listarVentanaViajes } from '@/lib/datos/viajes';
+import { queryViajes } from '@/lib/datos/viajesQuery';
 import { resolverPeriodo, type SeleccionPeriodo } from '@/lib/formato/fechas';
 
 import { ViajesFilters } from '@/features/viajes/ViajesFilters';
@@ -28,30 +29,44 @@ function Pantalla_Viajes() {
 
   const { desde, hasta } = resolverPeriodo(periodo);
 
-  // Objeto derivado que la capa de datos y `ViajesFilters` consumen.
-  const filtros: FiltrosViaje = { desde, hasta, ...criterios, page, pageSize };
-
-  const consultaViajes = useQuery({
-    queryKey: ['viajes', filtros],
-    queryFn: () => listarViajes(filtros),
-  });
-
-  // Opciones de los selectores de número económico y unidad: los valores del periodo.
-  const consultaPlacas = useQuery({
-    queryKey: ['seguimiento-placas', desde, hasta],
-    queryFn: () => listarPlacas({ desde, hasta }),
+  // Una sola lectura por ventana de fechas: la clave NO incluye la página ni los
+  // criterios, así que paginar o filtrar no vuelve a leer Firestore. El filtro, el orden
+  // y el corte se aplican en memoria con la misma función pura `queryViajes`.
+  const consultaVentana = useQuery({
+    queryKey: ['viajes-ventana', desde, hasta],
+    queryFn: () => listarVentanaViajes({ desde, hasta }),
     placeholderData: keepPreviousData,
   });
+  const ventana = consultaVentana.data;
 
-  const consultaUnidades = useQuery({
-    queryKey: ['seguimiento-unidades', desde, hasta],
-    queryFn: () => listarUnidades({ desde, hasta }),
-    placeholderData: keepPreviousData,
-  });
+  const pagina = useMemo(
+    () =>
+      ventana
+        ? queryViajes(ventana, { desde, hasta, ...criterios, page, pageSize })
+        : { viajes: [], total: 0 },
+    [ventana, desde, hasta, criterios, page, pageSize],
+  );
 
-  const estado: 'cargando' | 'listo' | 'error' = consultaViajes.isPending
+  // Opciones de los selectores: los valores de la MISMA ventana ya cargada, sin lecturas
+  // extra. El nombre de unidad es el que muestra la tabla (`custodioName` o el correo).
+  const placas = useMemo(
+    () =>
+      [...new Set((ventana ?? []).map((v) => v.placas).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [ventana],
+  );
+  const unidades = useMemo(
+    () =>
+      [
+        ...new Set((ventana ?? []).map((v) => v.custodioName ?? v.custodioCorreo).filter(Boolean)),
+      ].sort((a, b) => a.localeCompare(b, 'es')),
+    [ventana],
+  );
+
+  const estado: 'cargando' | 'listo' | 'error' = consultaVentana.isPending
     ? 'cargando'
-    : consultaViajes.isError
+    : consultaVentana.isError
       ? 'error'
       : 'listo';
 
@@ -92,21 +107,21 @@ function Pantalla_Viajes() {
           los filtros quedan fijos y solo la lista hace scroll. */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:overflow-visible sm:px-8 sm:py-6">
         <ViajesFilters
-          filtros={filtros}
+          filtros={{ desde, hasta, ...criterios, page, pageSize }}
           onFiltrosChange={handleFiltrosChange}
-          placas={consultaPlacas.data ?? []}
-          unidades={consultaUnidades.data ?? []}
+          placas={placas}
+          unidades={unidades}
         />
         <ViajesList
-          viajes={consultaViajes.data?.viajes ?? []}
-          total={consultaViajes.data?.total ?? 0}
+          viajes={pagina.viajes}
+          total={pagina.total}
           estado={estado}
           page={page}
           pageSize={pageSize}
           onPageChange={setPage}
           onPageSizeChange={handlePageSizeChange}
           onAbrirViaje={handleAbrirViaje}
-          onReintentar={() => consultaViajes.refetch()}
+          onReintentar={() => consultaVentana.refetch()}
           onLimpiarFiltros={handleLimpiarFiltros}
           periodo={{ desde, hasta }}
         />

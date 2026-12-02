@@ -2,6 +2,20 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:02 — Auditoría del panel (lote 2: hallazgos 14–19)
+
+**Resumen:** seis hallazgos más de la auditoría, en commits separados sobre la misma rama del lote 1. Detalles que evitan mensajes confusos, lecturas de más y un deploy sin probar.
+
+**Cambios:**
+
+- **Validación de destino (14):** `CorregirVinculoModal` avisa el fallo de red al validar un Shipment ID (antes quedaba el guardado deshabilitado sin mensaje) y descarta respuestas tardías con un contador de validación. Con prueba.
+- **Formateadores de hora (15):** `horaDelDia`, `horaLocal`/`horaLocalConSegundos`, `formatoHoraInicio` y `fechaHoraDeViaje` construyen su `Intl.DateTimeFormat` una sola vez (módulo), no por cada elemento de un bucle de hasta miles.
+- **Búsqueda de la galería (16):** reutiliza `normalizar` (sin acentos ni mayúsculas) vía el helper puro `coincideBusqueda`, igual que Seguimientos: «perez» encuentra «Pérez». Con pruebas.
+- **Lectura de la galería por número económico (17):** acota la lectura de la unidad completa al tope de unidad (5000 documentos) y marca recorte; antes leía la historia completa de la unidad sin tope. Con prueba.
+- **Recorte de la vista de envío (18):** distingue «justo el tope» de «más que el tope» (lee TOPE+1); un envío con exactamente 5000 archivos ya no avisa un recorte inexistente. Con pruebas.
+- **Deploy (19):** `deploy.yml` corre `pnpm test` antes del build, así un push directo a `pf-wfap-m` no publica código sin probar.
+- **Verificación:** suite completa, typecheck, prettier, eslint y build de producción limpios.
+
 ## 2026:12:02 — Registro de envío: Shipment ID de 9 o 10 dígitos y bitácora de texto libre
 
 **Resumen:** el formulario de Registrar envío (Checklist) y la edición de envío aceptan Shipment IDs de 9 o 10 dígitos (antes exactamente 10) y el ID de bitácora pasa a texto libre de hasta 120 caracteres, sin el prefijo `AB` ni el formato de 7 dígitos. La bitácora conserva mayúsculas y minúsculas tal como se escribe; al enviar se recortan los espacios al borde y se colapsan los repetidos, igual que la línea transportista. Sigue siendo obligatoria. El servidor (`pf-infra-firebase`) repite estas mismas reglas.
@@ -11,6 +25,21 @@ Registro de cambios del proyecto Panel del analista. Las entradas más recientes
 - `lib/datos/reglasEnvio.ts` (+ pruebas): patrón de Shipment ID `9,10`; bitácora libre con tope de 120; `normalizarBitacora` conserva el texto; `normalizarDatosEnvio` recorta y colapsa espacios de la bitácora.
 - `features/envios/FormularioEnvio.tsx` y `EditarEnvioModal.tsx` (+ pruebas): campo de bitácora sin `autoCapitalize`, contador `N/120 caracteres` y placeholder de texto libre.
 - **Verificación:** 297 pruebas, 0 fallos; typecheck, prettier y eslint limpios.
+
+## 2026:12:01 — Remediación de la auditoría del panel (lote 1)
+
+**Resumen:** doce hallazgos de la auditoría de código (bugs, riesgo, escala y limpieza), corregidos en commits separados. Lo que más cambia para el analista: las cifras del reporte ya no pierden días en silencio, paginar Seguimientos no vuelve a descargar el mes completo, y la galería y el expediente piden muchas menos URLs a Storage.
+
+**Cambios:**
+
+- **Datos correctos:** el dashboard y la tab Envíos llenan los días cerrados que aún no tienen agregado diario (la consolidación corre a las 06:15 MX; entre medianoche y esa hora ayer no la tiene) desde la lectura directa, en vez de dejarlos desaparecer de rankings y gráficas. El aviso de cobertura ya no afirma que los rankings son exactos cuando la lectura se recorta. `diasDelRango` se muda a `lib/formato/fechas`.
+- **Cruce por uid:** `FilaViaje.custodios` trae uid y nombre; los filtros del tablero y el CSV de actividad por unidad cruzan por uid, así dos custodios homónimos no mezclan sus viajes ni sus días.
+- **Escala de lectura:** Seguimientos cachea la ventana de fechas y filtra/pagina en memoria con `queryViajes` (cambiar de página no repite la lectura); los selectores salen de la misma ventana. El selector de la galería acota su lectura a 2000 documentos con el rango abierto.
+- **Medios:** `urlOriginal`/`urlMiniatura` cachean la URL por ruta de Storage; `useResolvedMedia` resuelve solo la miniatura (el original lo pide el visor bajo demanda). La vista de envío dibuja hasta 12 miniaturas por seguimiento.
+- **UI:** la búsqueda de la galería reinicia la página; al editar un envío o corregir un vínculo se invalidan las consultas dependientes para no mostrar cifras viejas.
+- **Escritura segura:** la corrección del vínculo ocurre en una transacción (lee reporte y envío destino, escribe los cinco campos de auditoría) con prueba nueva del camino de escritura.
+- **Limpieza:** −878 líneas de código muerto (visor local, medios de muestra, catálogo de etiquetas) y de gráficas duplicadas entre `sistema` y `reporte`.
+- **Verificación:** 304 pruebas en 35 archivos, 0 fallos; typecheck, prettier, eslint y build de producción limpios.
 
 ## 2026:12:01 — El panel avisa cuando un seguimiento se cerró sin subir su evidencia o fue descartado
 

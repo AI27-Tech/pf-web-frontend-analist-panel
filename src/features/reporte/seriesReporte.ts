@@ -9,9 +9,7 @@
  */
 
 import type { FilaViaje, Medio } from '@/lib/datos/tipos';
-import type { RangoFechas } from '@/lib/formato/fechas';
-
-import { diasDelRango } from './reportesCsv';
+import { diasDelRango, type RangoFechas } from '@/lib/formato/fechas';
 
 /** Archivos que subió la unidad en un día, separados por tipo. */
 export interface PuntoArchivosDia {

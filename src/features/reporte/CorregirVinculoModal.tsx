@@ -1,6 +1,6 @@
 import { Button, FormField, Modal } from '@ai27-tech/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { corregirVinculacion, listarEnvios, obtenerEnvio } from '@/lib/datos/envios';
 import type { Envio } from '@/lib/datos/tipos';
@@ -49,6 +49,9 @@ export function CorregirVinculoModal({
   const [errorDestino, setErrorDestino] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  // Identificador de la última validación de destino: una respuesta que llega tarde (de
+  // un texto ya cambiado) se descarta, para no fijar un destino distinto al que se ve.
+  const validacionRef = useRef(0);
 
   // Los envíos del rol alimentan el combobox; el texto libre sigue permitido por si el
   // analista conoce un Shipment ID que no salió en la lista.
@@ -61,11 +64,13 @@ export function CorregirVinculoModal({
   const opciones = (enviosQuery.data ?? []).map((envio) => envio.shipmentId);
 
   async function validarDestino(valor: string): Promise<void> {
+    const id = ++validacionRef.current;
     setBuscando(true);
     setErrorDestino(null);
     setDestino(null);
     try {
       const envio = await obtenerEnvio(valor.trim());
+      if (id !== validacionRef.current) return;
       if (!envio) {
         setErrorDestino('No encontramos el envío.');
         return;
@@ -75,8 +80,11 @@ export function CorregirVinculoModal({
         return;
       }
       setDestino(envio);
+    } catch {
+      if (id !== validacionRef.current) return;
+      setErrorDestino('No se pudo validar el envío. Revisa tu red e inténtalo de nuevo.');
     } finally {
-      setBuscando(false);
+      if (id === validacionRef.current) setBuscando(false);
     }
   }
 

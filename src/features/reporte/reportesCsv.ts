@@ -20,12 +20,10 @@ import type {
   Medio,
   TipoMedio,
 } from '@/lib/datos/tipos';
-import type { RangoFechas } from '@/lib/formato/fechas';
+import { diasDelRango, type RangoFechas } from '@/lib/formato/fechas';
 
 import { SIN_ENVIO } from './agregadosEnvios';
 import { sanearParaArchivo, tablaACsv, type CeldaCsv } from './exportarCsv';
-
-const MS_POR_DIA = 86_400_000;
 
 const TIPO_ARCHIVO: Record<TipoMedio, string> = { FOTO: 'Foto', AUDIO: 'Audio' };
 
@@ -46,16 +44,6 @@ function porNombre(a: string, b: string): number {
 function posiciones(valores: number[]): number[] {
   const descendente = [...valores].sort((a, b) => b - a);
   return valores.map((v) => descendente.indexOf(v) + 1);
-}
-
-/** Todas las fechas `YYYY-MM-DD` del rango, ambos extremos incluidos. Vacío si es inválido. */
-export function diasDelRango(rango: RangoFechas): string[] {
-  const dias: string[] = [];
-  const fin = Date.parse(`${rango.hasta}T00:00:00Z`);
-  for (let t = Date.parse(`${rango.desde}T00:00:00Z`); t <= fin; t += MS_POR_DIA) {
-    dias.push(new Date(t).toISOString().slice(0, 10));
-  }
-  return dias;
 }
 
 /**
@@ -209,7 +197,7 @@ export function rankingNumerosEconomicosACsv(porViaje: FilaViaje[]): string {
     acc.viajes += 1;
     acc.fotos += v.fotos;
     acc.audios += v.audios;
-    for (const nombre of v.custodios) acc.unidades.add(nombre);
+    for (const custodio of v.custodios) acc.unidades.add(custodio.uid);
   }
 
   const filas = [...porPlaca.entries()]
@@ -294,8 +282,8 @@ const ENCABEZADOS_ACTIVIDAD_UNIDAD = [
  * Actividad por unidad. Una fila por unidad de `porCustodio`.
  *
  * - Un «día activo» es un día con un viaje en el que la unidad participó
- *   (`FilaViaje.custodios`). El cruce es por NOMBRE, como en `filtros.ts`; si dos
- *   custodios comparten nombre, sus días se mezclan.
+ *   (`FilaViaje.custodios`). El cruce es por `uid`: dos custodios homónimos no mezclan
+ *   sus días.
  * - `Seguimientos` y `Total de evidencias` salen de `porCustodio`, que los cuenta por uid. No
  *   se suman desde `porViaje` porque un viaje con varios custodios se contaría completo
  *   para cada uno.
@@ -314,14 +302,14 @@ export function actividadPorUnidadACsv(
   const diasPeriodo = diasDelRango(rango);
   const diasValidos = new Set(diasPeriodo);
 
-  const diasPorNombre = new Map<string, Set<string>>();
+  const diasPorUid = new Map<string, Set<string>>();
   for (const v of porViaje) {
     if (!diasValidos.has(v.fechaLocal)) continue;
-    for (const nombre of v.custodios) {
-      let dias = diasPorNombre.get(nombre);
+    for (const custodio of v.custodios) {
+      let dias = diasPorUid.get(custodio.uid);
       if (!dias) {
         dias = new Set();
-        diasPorNombre.set(nombre, dias);
+        diasPorUid.set(custodio.uid, dias);
       }
       dias.add(v.fechaLocal);
     }
@@ -329,7 +317,7 @@ export function actividadPorUnidadACsv(
 
   const filas = porCustodio
     .map((c) => {
-      const dias = [...(diasPorNombre.get(c.nombre) ?? [])].sort();
+      const dias = [...(diasPorUid.get(c.uid) ?? [])].sort();
       return { c, dias, total: c.fotos + c.audios };
     })
     .sort(
@@ -378,19 +366,20 @@ export interface FilaCsvEnvio {
   unidades: string;
 }
 
-/** Hora de inicio del envío en zona de México: `YYYY-MM-DD HH:mm`. Vacía sin fecha. */
+/** Hora de inicio del envío en zona de México: `YYYY-MM-DD HH:mm`. Vacía sin fecha.
+ *  El formateador se construye una sola vez: se usa por cada fila del CSV de envíos. */
+const FORMATO_HORA_INICIO = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Mexico_City',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 function formatoHoraInicio(fecha: Date | null): string {
   if (!fecha) return '';
-  const formato = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Mexico_City',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-  return formato.format(fecha).replace(',', '');
+  return FORMATO_HORA_INICIO.format(fecha).replace(',', '');
 }
 
 /**

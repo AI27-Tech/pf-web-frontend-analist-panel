@@ -7,12 +7,11 @@
 
 import {
   listarPlacasFirestore,
-  listarUnidadesFirestore,
-  listarViajesFirestore,
+  listarVentanaViajesFirestore,
   obtenerViajeFirestore,
 } from './viajesFirestore';
-import { listarViajesMock, obtenerViajeMock, viajesEstaticos } from './viajesMock';
-import type { FiltrosViaje, Viaje, ViajesPage } from './tipos';
+import { listarVentanaViajesMock, obtenerViajeMock, viajesEstaticos } from './viajesMock';
+import type { Viaje } from './tipos';
 
 const usarMock = import.meta.env.VITE_DATOS_MOCK === 'true';
 
@@ -31,23 +30,10 @@ export function listarPlacas(rango: { desde: string; hasta: string }): Promise<s
   return Promise.resolve([...placas].sort((a, b) => a.localeCompare(b, 'es')));
 }
 
-/** Nombres de unidad (custodios) distintos de los viajes de un periodo (`desde`/`hasta` vacío = abierto). */
-export function listarUnidades(rango: { desde: string; hasta: string }): Promise<string[]> {
-  if (!usarMock) return listarUnidadesFirestore(rango);
-  const nombres = new Set(
-    viajesEstaticos
-      .filter(
-        (viaje) =>
-          (!rango.desde || viaje.fechaLocal >= rango.desde) &&
-          (!rango.hasta || viaje.fechaLocal <= rango.hasta),
-      )
-      .map((viaje) => viaje.custodioName ?? viaje.custodioCorreo),
-  );
-  return Promise.resolve([...nombres].sort((a, b) => a.localeCompare(b, 'es')));
-}
-
-export function listarViajes(filtros: FiltrosViaje): Promise<ViajesPage> {
-  return usarMock ? listarViajesMock(filtros) : listarViajesFirestore(filtros);
+/** Todos los viajes de la ventana, sin paginar. La pantalla filtra y pagina en memoria
+ *  con `queryViajes`, así que cambiar de página no repite la lectura. */
+export function listarVentanaViajes(rango: { desde: string; hasta: string }): Promise<Viaje[]> {
+  return usarMock ? listarVentanaViajesMock(rango) : listarVentanaViajesFirestore(rango);
 }
 
 export function obtenerViaje(id: string): Promise<Viaje | null> {

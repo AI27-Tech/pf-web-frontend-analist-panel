@@ -26,7 +26,16 @@ vi.mock('./custodios', () => ({
   enriquecerMediosConNombres: vi.fn((medios: unknown[]) => Promise.resolve([...medios])),
 }));
 
-import { listarMedios, listarMediosDeCustodioEnPeriodo, listarMediosDelViaje } from './medios';
+import { getDownloadURL } from 'firebase/storage';
+
+import {
+  aMedio,
+  listarMedios,
+  listarMediosDeCustodioEnPeriodo,
+  listarMediosDelViaje,
+  urlMiniatura,
+  urlOriginal,
+} from './medios';
 
 /** Documento con la forma real de `medios` (pf-app-custodio §5.1), con `etiquetas` array. */
 function docReal(overrides: Record<string, unknown> = {}) {
@@ -181,6 +190,27 @@ describe('listarMedios (galería)', () => {
     expect(recortado).toBe(false);
   });
 
+  it('con número económico acota la lectura de la unidad completa y marca recorte', async () => {
+    // Muchos archivos de la unidad, todos fuera del periodo: `leidos` no crece, así que
+    // sin tope de lectura se consumiría la historia completa de la unidad.
+    const fueraDePeriodo = Array.from({ length: 500 }, (_, i) => ({
+      ...docReal({ fechaLocal: '2026-08-01' }),
+      id: `u-${i}`,
+    }));
+    getDocsMock.mockResolvedValue({ docs: fueraDePeriodo });
+
+    const { medios, recortado } = await listarMedios({
+      desde: '2026-09-01',
+      hasta: '2026-09-30',
+      placas: '807Y453REAL',
+    });
+
+    expect(medios).toHaveLength(0);
+    expect(recortado).toBe(true);
+    // Acotado al tope de unidad (5000 / 500 por página = 10 lecturas), no infinito.
+    expect(getDocsMock.mock.calls.length).toBeLessThanOrEqual(10);
+  });
+
   it('devuelve lo más reciente primero, aunque la consulta lea cada día de forma ascendente', async () => {
     const captura = (iso: string) => ({ toDate: () => new Date(iso) });
     getDocsMock.mockResolvedValue({
@@ -279,5 +309,22 @@ describe('listarMediosDeCustodioEnPeriodo', () => {
 
     expect(r).toEqual({ medios: [], recortado: false });
     expect(getDocsMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('urlMiniatura / urlOriginal (caché por ruta de Storage)', () => {
+  it('resuelve cada ruta una sola vez y reutiliza la URL cacheada', async () => {
+    const medio = aMedio('m-cache', docReal().data());
+    vi.mocked(getDownloadURL).mockClear();
+    vi.mocked(getDownloadURL)
+      .mockResolvedValueOnce('https://storage/min.jpg')
+      .mockResolvedValueOnce('https://storage/original.jpg');
+
+    // Dos llamadas a la miniatura y dos al original: una sola resolución por ruta.
+    expect(await urlMiniatura(medio)).toBe('https://storage/min.jpg');
+    expect(await urlMiniatura(medio)).toBe('https://storage/min.jpg');
+    expect(await urlOriginal(medio)).toBe('https://storage/original.jpg');
+    expect(await urlOriginal(medio)).toBe('https://storage/original.jpg');
+    expect(getDownloadURL).toHaveBeenCalledTimes(2);
   });
 });

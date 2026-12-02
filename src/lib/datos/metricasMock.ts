@@ -149,7 +149,7 @@ function porViaje(periodo: RangoFechas): FilaViaje[] {
   return viajesDelPeriodo(periodo).map((viaje) => ({
     id: viaje.id,
     placas: viaje.placas,
-    custodios: [nombreCustodioMock(viaje)],
+    custodios: [{ uid: viaje.custodioUid, nombre: nombreCustodioMock(viaje) }],
     fechaLocal: viaje.fechaLocal,
     fotos: viaje.fotos,
     audios: viaje.audios,
@@ -284,8 +284,10 @@ export function obtenerEstadisticasDeEnviosMock(
     };
     entrada.seguimientos += 1;
     entrada.validaciones += viaje.fotos + viaje.audios;
-    for (const nombre of viaje.custodios) {
-      if (nombre !== '' && !entrada.unidades.includes(nombre)) entrada.unidades.push(nombre);
+    for (const custodio of viaje.custodios) {
+      if (custodio.nombre !== '' && !entrada.unidades.includes(custodio.nombre)) {
+        entrada.unidades.push(custodio.nombre);
+      }
     }
     porShipment.set(viaje.shipmentId, entrada);
   }

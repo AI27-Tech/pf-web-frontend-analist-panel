@@ -1,6 +1,10 @@
 import type { GraficasReporte } from '@/lib/datos/metricas';
 
-import { GraficaCapturasPorHora, GraficaDescartes, GraficaGbAcumulados } from './graficas/Graficas';
+import {
+  GraficaCapturasPorHora,
+  GraficaDescartes,
+  GraficaGbAcumulados,
+} from '@/features/reporte/graficas/Graficas';
 
 /**
  * Banda de gráficas del apartado Sistema: cobertura, descartes y volumen de evidencia del

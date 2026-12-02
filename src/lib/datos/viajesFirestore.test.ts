@@ -18,8 +18,13 @@ vi.mock('./custodios', () => ({ enriquecerConNombres: vi.fn() }));
 // El alcance de lectura lo resuelve la guarda; aquí el Analista lee sin filtro.
 vi.mock('./accesoPanel', () => ({ alcanceLectura: vi.fn(async () => null) }));
 
-import { getDocs } from 'firebase/firestore';
-import { conteoDeMedios, listarPlacasFirestore } from './viajesFirestore';
+import { getDocs, limit } from 'firebase/firestore';
+import { enriquecerConNombres } from './custodios';
+import {
+  conteoDeMedios,
+  listarPlacasFirestore,
+  listarVentanaViajesFirestore,
+} from './viajesFirestore';
 
 describe('conteoDeMedios (resumenMedios como snapshot de cierre)', () => {
   it('viaje ACTIVO: reporta mediosSubidos como fotos, ignorando el resumen en cero', () => {
@@ -74,5 +79,26 @@ describe('listarPlacasFirestore', () => {
       '807Y453REAL',
       'ABC123',
     ]);
+    // El selector acota la lectura aunque el rango esté abierto.
+    expect(limit).toHaveBeenCalledWith(2000);
+  });
+});
+
+describe('listarVentanaViajesFirestore', () => {
+  it('devuelve la ventana completa enriquecida, sin paginar', async () => {
+    vi.mocked(enriquecerConNombres).mockImplementation(async (viajes) => [...viajes]);
+    vi.mocked(getDocs).mockResolvedValue({
+      docs: [
+        { id: 'r1', data: () => ({ placas: 'A', fechaLocal: '2026-09-01' }) },
+        { id: 'r2', data: () => ({ placas: 'B', fechaLocal: '2026-09-02' }) },
+      ],
+    } as never);
+
+    const viajes = await listarVentanaViajesFirestore({
+      desde: '2026-09-01',
+      hasta: '2026-09-30',
+    });
+
+    expect(viajes.map((v) => v.id)).toEqual(['r1', 'r2']);
   });
 });

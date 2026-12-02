@@ -8,7 +8,7 @@ const viajes: FilaViaje[] = [
   {
     id: 'v1',
     placas: 'ABC-123',
-    custodios: ['Ana'],
+    custodios: [{ uid: 'a', nombre: 'Ana' }],
     fechaLocal: '2026-09-01',
     fotos: 4,
     audios: 1,
@@ -19,7 +19,7 @@ const viajes: FilaViaje[] = [
   {
     id: 'v2',
     placas: 'ABC-123',
-    custodios: ['Beto'],
+    custodios: [{ uid: 'b', nombre: 'Beto' }],
     fechaLocal: '2026-09-01',
     fotos: 2,
     audios: 0,
@@ -30,7 +30,10 @@ const viajes: FilaViaje[] = [
   {
     id: 'v3',
     placas: 'XYZ-789',
-    custodios: ['Ana', 'Beto'],
+    custodios: [
+      { uid: 'a', nombre: 'Ana' },
+      { uid: 'b', nombre: 'Beto' },
+    ],
     fechaLocal: '2026-09-02',
     fotos: 3,
     audios: 1,
