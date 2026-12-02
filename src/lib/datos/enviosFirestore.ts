@@ -14,9 +14,9 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   startAfter,
-  updateDoc,
   where,
   type DocumentData,
   type QueryConstraint,
@@ -144,9 +144,11 @@ export async function obtenerVistaEnvioFirestore(shipmentId: string): Promise<Vi
 
 /**
  * Corre el vínculo de un seguimiento (sólo Analista). Escribe los cinco campos de la
- * auditoría y nada más. La AUTORIZACIÓN real es la regla de 01 que permite al Analista
- * actualizar exactamente esos campos (pendiente en esa issue); aquí se pre-checa el
- * destino para dar el mensaje, no como sustituto de la regla.
+ * auditoría y nada más, dentro de una TRANSACCIÓN: la lectura del reporte y del envío
+ * destino y la escritura ocurren juntas, así dos correcciones concurrentes del mismo
+ * reporte no se pisan (el check-then-write anterior podía dejar la última escritura como
+ * ganadora silenciosa). La AUTORIZACIÓN real es la regla de 01 que permite al Analista
+ * actualizar exactamente esos campos; aquí se pre-chequea el destino para dar el mensaje.
  */
 export async function corregirVinculacionFirestore(opciones: {
   reporteId: string;
@@ -159,32 +161,36 @@ export async function corregirVinculacionFirestore(opciones: {
     return { ok: false, mensaje: 'Solo un Analista puede corregir el vínculo.' };
   }
 
-  const reporteRef = doc(firestore, 'reportes', opciones.reporteId);
-  const reporteSnap = await getDoc(reporteRef);
-  if (!reporteSnap.exists()) return { ok: false, mensaje: 'El seguimiento no existe.' };
-  const datos = reporteSnap.data();
-
   const destino = (opciones.shipmentId ?? '').trim() || null;
-  const envioSnap = destino !== null ? await getDoc(doc(firestore, 'envios', destino)) : null;
-  const decision = evaluarCorreccion({
-    vinculacionActual: (datos.vinculacion ?? null) as string | null,
-    shipmentIdActual: (datos.shipmentId ?? null) as string | null,
-    destino,
-    envioDestino: envioSnap?.exists()
-      ? { clienteId: String(envioSnap.data()?.clienteId ?? '') }
-      : null,
-    clienteReporte: String(datos.clienteId ?? ''),
-  });
-  if (!decision.ok || !decision.cambio) return decision;
+  const reporteRef = doc(firestore, 'reportes', opciones.reporteId);
 
-  await updateDoc(reporteRef, {
-    shipmentId: destino,
-    vinculacion: destino === null ? 'SIN_ENVIO' : 'VINCULADO',
-    vinculacionOrigen: 'MANUAL',
-    vinculacionActualizadaPor: usuario.uid,
-    vinculacionActualizadaEn: serverTimestamp(),
+  return runTransaction(firestore, async (transaccion) => {
+    const reporteSnap = await transaccion.get(reporteRef);
+    if (!reporteSnap.exists()) return { ok: false, mensaje: 'El seguimiento no existe.' };
+    const datos = reporteSnap.data();
+
+    const envioSnap =
+      destino !== null ? await transaccion.get(doc(firestore, 'envios', destino)) : null;
+    const decision = evaluarCorreccion({
+      vinculacionActual: (datos.vinculacion ?? null) as string | null,
+      shipmentIdActual: (datos.shipmentId ?? null) as string | null,
+      destino,
+      envioDestino: envioSnap?.exists()
+        ? { clienteId: String(envioSnap.data()?.clienteId ?? '') }
+        : null,
+      clienteReporte: String(datos.clienteId ?? ''),
+    });
+    if (!decision.ok || !decision.cambio) return decision;
+
+    transaccion.update(reporteRef, {
+      shipmentId: destino,
+      vinculacion: destino === null ? 'SIN_ENVIO' : 'VINCULADO',
+      vinculacionOrigen: 'MANUAL',
+      vinculacionActualizadaPor: usuario.uid,
+      vinculacionActualizadaEn: serverTimestamp(),
+    });
+    return decision;
   });
-  return decision;
 }
 
 /** Código de error del callable `editarEnvio` → causa de dominio. Lo demás es `desconocida`. */
