@@ -2,6 +2,16 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:02 — Registro de envío: Shipment ID de 9 o 10 dígitos y bitácora de texto libre
+
+**Resumen:** el formulario de Registrar envío (Checklist) y la edición de envío aceptan Shipment IDs de 9 o 10 dígitos (antes exactamente 10) y el ID de bitácora pasa a texto libre de hasta 120 caracteres, sin el prefijo `AB` ni el formato de 7 dígitos. La bitácora conserva mayúsculas y minúsculas tal como se escribe; al enviar se recortan los espacios al borde y se colapsan los repetidos, igual que la línea transportista. Sigue siendo obligatoria. El servidor (`pf-infra-firebase`) repite estas mismas reglas.
+
+**Cambios:**
+
+- `lib/datos/reglasEnvio.ts` (+ pruebas): patrón de Shipment ID `9,10`; bitácora libre con tope de 120; `normalizarBitacora` conserva el texto; `normalizarDatosEnvio` recorta y colapsa espacios de la bitácora.
+- `features/envios/FormularioEnvio.tsx` y `EditarEnvioModal.tsx` (+ pruebas): campo de bitácora sin `autoCapitalize`, contador `N/120 caracteres` y placeholder de texto libre.
+- **Verificación:** 297 pruebas, 0 fallos; typecheck, prettier y eslint limpios.
+
 ## 2026:12:01 — El panel avisa cuando un seguimiento se cerró sin subir su evidencia o fue descartado
 
 **Resumen:** un seguimiento puede cerrarse sin que la subida de evidencia haya terminado (contrato de la app: el cierre no espera la subida), y un descarte legítimo (p. ej. «Número económico equivocado») deja el expediente vacío. El panel ahora lo muestra: la tarjeta de la lista lleva el badge «Subida incompleta» o «Descartado», y el expediente un aviso con el conteo real («2 de 5 archivos están en el servidor») o el motivo del descarte. Sin estos avisos, el expediente vacío parecía un error de lectura o un cerrado sin evidencia.
