@@ -8,17 +8,22 @@
  * - ID de bitácora: texto libre (hasta 120 caracteres), sin formato impuesto.
  * - Número económico: se compara con el mismo criterio con que Echo guarda `placas`
  *   (`normalizarPlaca` en `Fechas.kt` de la app): mayúsculas, solo letras y dígitos.
+ * - Número económico 2: opcional, mismo formato. Solo dato del registro (Producto,
+ *   2026-12-02); el relevo y la vinculación siguen usando el primero.
  * - Línea transportista: texto libre, obligatorio.
  *
  * El servidor repite estas reglas: lo de aquí evita viajes de red inútiles y da mensajes
  * junto al campo; no es la barrera de seguridad.
  */
 
-/** Los cuatro datos que captura Checklist. La empresa no está aquí: la asigna el perfil. */
+/** Los datos que captura Checklist. La empresa no está aquí: la asigna el perfil. */
 export interface DatosEnvio {
   shipmentId: string;
   lineaTransportista: string;
   numeroEconomico: string;
+  /** Segundo número económico, opcional y solo dato del registro (Producto, 2026-12-02).
+   *  Vacío = no se capturó. El relevo y la vinculación siguen usando el primero. */
+  numeroEconomico2: string;
   bitacoraLegacyId: string;
 }
 
@@ -98,6 +103,7 @@ export function normalizarDatosEnvio(datos: DatosEnvio): DatosEnvio {
     shipmentId: datos.shipmentId.trim(),
     lineaTransportista: datos.lineaTransportista.trim().replace(/\s+/g, ' '),
     numeroEconomico: normalizarEconomico(datos.numeroEconomico),
+    numeroEconomico2: normalizarEconomico(datos.numeroEconomico2),
     bitacoraLegacyId: datos.bitacoraLegacyId.trim().replace(/\s+/g, ' '),
   };
 }

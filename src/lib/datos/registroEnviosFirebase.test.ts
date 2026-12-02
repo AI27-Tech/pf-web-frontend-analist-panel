@@ -11,6 +11,7 @@ const DATOS: DatosEnvio = {
   shipmentId: '7001886000',
   lineaTransportista: 'Transportes del Norte',
   numeroEconomico: '042',
+  numeroEconomico2: '',
   bitacoraLegacyId: 'AB8398334',
 };
 
@@ -69,6 +70,7 @@ describe('registrarEnvioFirebase', () => {
       'bitacoraLegacyId',
       'lineaTransportista',
       'numeroEconomico',
+      'numeroEconomico2',
       'shipmentId',
     ]);
   });
