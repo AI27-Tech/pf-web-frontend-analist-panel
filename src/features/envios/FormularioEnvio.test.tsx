@@ -36,6 +36,7 @@ function confirmado(extra: Partial<EnvioRegistrado> = {}): ResultadoRegistro {
       shipmentId: SHIPMENT,
       lineaTransportista: 'Transportes del Norte',
       numeroEconomico: '042',
+      numeroEconomico2: '',
       bitacoraLegacyId: BITACORA,
       registradoEn: new Date('2026-11-26T15:30:00'),
       ...extra,
@@ -46,6 +47,7 @@ function confirmado(extra: Partial<EnvioRegistrado> = {}): ResultadoRegistro {
 const campoShipment = () => screen.getByLabelText('Shipment ID');
 const campoLinea = () => screen.getByLabelText('Línea transportista');
 const campoEconomico = () => screen.getByLabelText('Número económico');
+const campoEconomico2 = () => screen.getByLabelText('Número económico 2 (opcional)');
 const campoBitacora = () => screen.getByLabelText('ID de la bitácora');
 const botonRegistrar = () => screen.getByRole('button', { name: /registrar checklist/i });
 
@@ -76,6 +78,7 @@ describe('Sección Envíos (formulario del checklist)', () => {
     expect(campoShipment()).toBeInTheDocument();
     expect(campoLinea()).toBeInTheDocument();
     expect(campoEconomico()).toBeInTheDocument();
+    expect(campoEconomico2()).toBeInTheDocument();
     expect(campoBitacora()).toBeInTheDocument();
     expect(screen.queryByLabelText(/empresa|cliente/i)).not.toBeInTheDocument();
     expect(screen.getByText('No hay registros recientes.')).toBeInTheDocument();
@@ -127,9 +130,22 @@ describe('Sección Envíos (formulario del checklist)', () => {
       shipmentId: SHIPMENT,
       lineaTransportista: 'Transportes del Norte',
       numeroEconomico: '042',
+      numeroEconomico2: '',
       bitacoraLegacyId: BITACORA,
     });
     expect(typeof enviado?.numeroEconomico).toBe('string');
+  });
+
+  it('el segundo número económico es opcional y se envía normalizado', async () => {
+    vi.mocked(registrarEnvio).mockResolvedValue(confirmado({ numeroEconomico2: 'AB37' }));
+    renderizar();
+    const usuario = await capturar('042');
+    await usuario.type(campoEconomico2(), ' ab-37 ');
+    expect(campoEconomico2()).toHaveValue('AB37');
+    await usuario.click(botonRegistrar());
+
+    await waitFor(() => expect(registrarEnvio).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(registrarEnvio).mock.calls[0]?.[0].numeroEconomico2).toBe('AB37');
   });
 
   it('confirma solo cuando la función confirma: limpia el formulario y lista el registro', async () => {

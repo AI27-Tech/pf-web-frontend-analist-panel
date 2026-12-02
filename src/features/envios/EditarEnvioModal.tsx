@@ -48,6 +48,8 @@ export function EditarEnvioModal({ envio, onCerrar, onGuardado }: EditarEnvioMod
         shipmentId: envio.shipmentId,
         lineaTransportista: linea,
         numeroEconomico: economico,
+        // El segundo número económico es solo del registro: la edición no lo toca.
+        numeroEconomico2: '',
         bitacoraLegacyId: bitacora,
       })
     : {};

@@ -2,6 +2,17 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:02 — Registro de envío: segundo número económico opcional
+
+**Resumen:** el formulario de Checklist admite un segundo número económico, opcional y solo como dato del registro (Producto, 2026-12-02). El primero sigue siendo el que importa: el relevo, la vinculación y la edición no cambian. Espejo del backend (`pf-infra-firebase`, `numeroEconomico2` en `validarAlta`/`registrarEnvio`).
+
+**Cambios:**
+
+- `reglasEnvio.ts`: `DatosEnvio` gana `numeroEconomico2` (string; vacío = no capturado) y `normalizarDatosEnvio` lo normaliza con el mismo criterio que el primero. `validarEnvio` no lo exige: es opcional y puede repetir el primero.
+- `FormularioEnvio.tsx`: segundo campo «Número económico 2 (opcional)» con el mismo combobox y la misma lista de la empresa; se envía junto con el alta.
+- `EditarEnvioModal.tsx`: la validación local declara el segundo como ausente; la edición no lo toca.
+- **Verificación:** 316 pruebas en 36 archivos, 0 fallos; typecheck, eslint (0 errores), prettier y build de producción limpios.
+
 ## 2026:12:02 — Auditoría del panel (lote 2: hallazgos 14–19)
 
 **Resumen:** seis hallazgos más de la auditoría, en commits separados sobre la misma rama del lote 1. Detalles que evitan mensajes confusos, lecturas de más y un deploy sin probar.
