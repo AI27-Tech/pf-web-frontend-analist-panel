@@ -20,12 +20,10 @@ import type {
   Medio,
   TipoMedio,
 } from '@/lib/datos/tipos';
-import type { RangoFechas } from '@/lib/formato/fechas';
+import { diasDelRango, type RangoFechas } from '@/lib/formato/fechas';
 
 import { SIN_ENVIO } from './agregadosEnvios';
 import { sanearParaArchivo, tablaACsv, type CeldaCsv } from './exportarCsv';
-
-const MS_POR_DIA = 86_400_000;
 
 const TIPO_ARCHIVO: Record<TipoMedio, string> = { FOTO: 'Foto', AUDIO: 'Audio' };
 
@@ -46,16 +44,6 @@ function porNombre(a: string, b: string): number {
 function posiciones(valores: number[]): number[] {
   const descendente = [...valores].sort((a, b) => b - a);
   return valores.map((v) => descendente.indexOf(v) + 1);
-}
-
-/** Todas las fechas `YYYY-MM-DD` del rango, ambos extremos incluidos. Vacío si es inválido. */
-export function diasDelRango(rango: RangoFechas): string[] {
-  const dias: string[] = [];
-  const fin = Date.parse(`${rango.hasta}T00:00:00Z`);
-  for (let t = Date.parse(`${rango.desde}T00:00:00Z`); t <= fin; t += MS_POR_DIA) {
-    dias.push(new Date(t).toISOString().slice(0, 10));
-  }
-  return dias;
 }
 
 /**

@@ -28,7 +28,7 @@ export function AvisoCobertura({ cobertura, alcance }: AvisoCoberturaProps) {
   if (cobertura.reportesRecortados) {
     mensajes.push(
       alcance === 'reporte'
-        ? `El registro por seguimiento tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}): la tabla cubre los más recientes y puede estar incompleta. Las tarjetas, los rankings y las gráficas son exactos porque salen de conteos del servidor y de las métricas diarias. Prueba con un periodo más corto.`
+        ? `El periodo tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}): las tablas y los rankings cubren los más recientes y pueden estar incompletos. Las tarjetas son exactas porque salen de conteos del servidor. Prueba con un periodo más corto.`
         : alcance === 'envios'
           ? `El día de hoy tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}): los conteos por envío de hoy pueden estar incompletos.`
           : `El periodo tiene más seguimientos de los que se pueden leer de una vez (límite de ${tope}). La gráfica de descartes cubre los más recientes y puede estar incompleta.`,
