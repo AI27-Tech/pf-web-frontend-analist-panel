@@ -129,16 +129,18 @@ const MESES_ABREVIADOS = [
   'Dic',
 ];
 
+const FORMATO_FECHA_HORA_VIAJE = new Intl.DateTimeFormat('es-MX', {
+  timeZone: ZONA,
+  day: '2-digit',
+  month: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
 export function fechaHoraDeViaje(instante: Date): string {
-  const partes = new Intl.DateTimeFormat('es-MX', {
-    timeZone: ZONA,
-    day: '2-digit',
-    month: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(instante);
+  const partes = FORMATO_FECHA_HORA_VIAJE.formatToParts(instante);
 
   const obtener = (tipo: Intl.DateTimeFormatPartTypes): string =>
     partes.find((parte) => parte.type === tipo)?.value ?? '';

@@ -366,19 +366,20 @@ export interface FilaCsvEnvio {
   unidades: string;
 }
 
-/** Hora de inicio del envío en zona de México: `YYYY-MM-DD HH:mm`. Vacía sin fecha. */
+/** Hora de inicio del envío en zona de México: `YYYY-MM-DD HH:mm`. Vacía sin fecha.
+ *  El formateador se construye una sola vez: se usa por cada fila del CSV de envíos. */
+const FORMATO_HORA_INICIO = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Mexico_City',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 function formatoHoraInicio(fecha: Date | null): string {
   if (!fecha) return '';
-  const formato = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Mexico_City',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-  return formato.format(fecha).replace(',', '');
+  return FORMATO_HORA_INICIO.format(fecha).replace(',', '');
 }
 
 /**

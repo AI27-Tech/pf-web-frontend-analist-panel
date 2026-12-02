@@ -186,15 +186,15 @@ async function traerMedios(
   return { datos: docs.map((doc) => aMedioLite(doc.data())), recortado };
 }
 
-/** Hora del día (0–23) en zona de México a partir de un instante. */
+/** Hora del día (0–23) en zona de México a partir de un instante. El formateador se
+ *  construye una sola vez: `horaDelDia` se llama por cada medio del periodo (hasta miles). */
+const FORMATO_HORA_MX = new Intl.DateTimeFormat('en-US', {
+  timeZone: ZONA,
+  hour: '2-digit',
+  hour12: false,
+});
 function horaDelDia(instante: Date): number {
-  return (
-    Number(
-      new Intl.DateTimeFormat('en-US', { timeZone: ZONA, hour: '2-digit', hour12: false }).format(
-        instante,
-      ),
-    ) % 24
-  );
+  return Number(FORMATO_HORA_MX.format(instante)) % 24;
 }
 
 /**
