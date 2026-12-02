@@ -47,7 +47,7 @@ import type {
 } from './metricas';
 import type { EstadisticaCustodio, EstadisticaEnvio, EstadisticaUnidad, FilaViaje } from './tipos';
 import { conteoDeMedios } from './viajesFirestore';
-import type { RangoFechas } from '@/lib/formato/fechas';
+import { diasDelRango, type RangoFechas } from '@/lib/formato/fechas';
 
 const ZONA = 'America/Mexico_City';
 const enteros = new Intl.NumberFormat('es-MX');
@@ -186,15 +186,15 @@ async function traerMedios(
   return { datos: docs.map((doc) => aMedioLite(doc.data())), recortado };
 }
 
-/** Hora del día (0–23) en zona de México a partir de un instante. */
+/** Hora del día (0–23) en zona de México a partir de un instante. El formateador se
+ *  construye una sola vez: `horaDelDia` se llama por cada medio del periodo (hasta miles). */
+const FORMATO_HORA_MX = new Intl.DateTimeFormat('en-US', {
+  timeZone: ZONA,
+  hour: '2-digit',
+  hour12: false,
+});
 function horaDelDia(instante: Date): number {
-  return (
-    Number(
-      new Intl.DateTimeFormat('en-US', { timeZone: ZONA, hour: '2-digit', hour12: false }).format(
-        instante,
-      ),
-    ) % 24
-  );
+  return Number(FORMATO_HORA_MX.format(instante)) % 24;
 }
 
 /**
@@ -311,7 +311,10 @@ function agruparPorViaje(reportes: ReporteLite[], nombres: Map<string, string>):
   return reportes.map((r) => ({
     id: r.id,
     placas: r.placas,
-    custodios: r.custodioUid === '' ? [] : [nombres.get(r.custodioUid) ?? r.custodioUid],
+    custodios:
+      r.custodioUid === ''
+        ? []
+        : [{ uid: r.custodioUid, nombre: nombres.get(r.custodioUid) ?? r.custodioUid }],
     fechaLocal: r.fechaLocal,
     fotos: r.fotos,
     audios: r.audios,
@@ -447,10 +450,10 @@ async function traerMetricasDiarias(
   return resultado.docs.map((doc) => aDocMetricaDiaria(doc.data()));
 }
 
-/** Suma de los mapas por custodio de los agregados más el día actual, con nombres. */
+/** Suma de los mapas por custodio de los agregados más los días directos, con nombres. */
 function porCustodioDeAgregados(
   agregados: DocMetricaDiaria[],
-  reportesHoy: ReporteLite[],
+  reportesDirectos: ReporteLite[],
   nombres: Map<string, string>,
 ): EstadisticaCustodio[] {
   const porUid = new Map<string, EstadisticaCustodio>();
@@ -470,7 +473,7 @@ function porCustodioDeAgregados(
   for (const a of agregados) {
     for (const [uid, c] of Object.entries(a.porCustodio)) acumular(uid, c);
   }
-  for (const r of reportesHoy) {
+  for (const r of reportesDirectos) {
     if (r.custodioUid === '') continue;
     // `ReporteLite` ya trae el conteo derivado por `aReporteLite`.
     acumular(r.custodioUid, { reportes: 1, fotos: r.fotos, audios: r.audios });
@@ -478,10 +481,10 @@ function porCustodioDeAgregados(
   return [...porUid.values()].sort((a, b) => b.fotos + b.audios - (a.fotos + a.audios));
 }
 
-/** Viajes por unidad desde los agregados más el día actual, ordenado descendente. */
+/** Viajes por unidad desde los agregados más los días directos, ordenado descendente. */
 function porUnidadDeAgregados(
   agregados: DocMetricaDiaria[],
-  reportesHoy: ReporteLite[],
+  reportesDirectos: ReporteLite[],
 ): EstadisticaUnidad[] {
   const porPlaca = new Map<string, number>();
   for (const a of agregados) {
@@ -489,7 +492,7 @@ function porUnidadDeAgregados(
       porPlaca.set(placas, (porPlaca.get(placas) ?? 0) + u.reportes);
     }
   }
-  for (const r of reportesHoy) {
+  for (const r of reportesDirectos) {
     if (r.placas === '') continue;
     porPlaca.set(r.placas, (porPlaca.get(r.placas) ?? 0) + 1);
   }
@@ -498,10 +501,10 @@ function porUnidadDeAgregados(
     .sort((a, b) => b.viajes - a.viajes);
 }
 
-/** Descartes por motivo desde los agregados más el día actual. */
+/** Descartes por motivo desde los agregados más los días directos. */
 function descartesDeAgregados(
   agregados: DocMetricaDiaria[],
-  reportesHoy: ReporteLite[],
+  reportesDirectos: ReporteLite[],
 ): PuntoCategoria[] {
   const porMotivo = new Map<string, number>();
   for (const a of agregados) {
@@ -509,7 +512,7 @@ function descartesDeAgregados(
       porMotivo.set(motivo, (porMotivo.get(motivo) ?? 0) + m.reportes);
     }
   }
-  for (const r of reportesHoy) {
+  for (const r of reportesDirectos) {
     if (r.ciclo !== 'DESCARTADO') continue;
     const motivo = r.motivoDescarte ?? 'Sin motivo registrado';
     porMotivo.set(motivo, (porMotivo.get(motivo) ?? 0) + 1);
@@ -517,10 +520,10 @@ function descartesDeAgregados(
   return [...porMotivo.entries()].map(([categoria, valor]) => ({ categoria, valor }));
 }
 
-/** Capturas por hora (solo fotos) desde los agregados más el día actual: 24 entradas. */
+/** Capturas por hora (solo fotos) desde los agregados más los días directos: 24 entradas. */
 function capturasPorHoraDeAgregados(
   agregados: DocMetricaDiaria[],
-  mediosHoy: MedioLite[],
+  mediosDirectos: MedioLite[],
 ): PuntoSerie[] {
   const porHora = new Array<number>(24).fill(0);
   for (const a of agregados) {
@@ -529,7 +532,7 @@ function capturasPorHoraDeAgregados(
       if (Number.isInteger(h) && h >= 0 && h < 24) porHora[h] = (porHora[h] ?? 0) + valor;
     }
   }
-  for (const m of mediosHoy) {
+  for (const m of mediosDirectos) {
     if (m.tipo !== 'FOTO' || m.capturadoEn === null) continue;
     const hora = horaDelDia(m.capturadoEn);
     porHora[hora] = (porHora[hora] ?? 0) + 1;
@@ -540,16 +543,16 @@ function capturasPorHoraDeAgregados(
   }));
 }
 
-/** GB acumulados por día desde los agregados más el día actual. */
+/** GB acumulados por día desde los agregados más los días directos. */
 function gbAcumuladosDeAgregados(
   agregados: DocMetricaDiaria[],
-  mediosHoy: MedioLite[],
+  mediosDirectos: MedioLite[],
 ): PuntoSerie[] {
   const bytesPorDia = new Map<string, number>();
   for (const a of agregados) {
     bytesPorDia.set(a.fecha, (bytesPorDia.get(a.fecha) ?? 0) + a.totales.bytes);
   }
-  for (const m of mediosHoy) {
+  for (const m of mediosDirectos) {
     if (m.fechaLocal === '') continue;
     bytesPorDia.set(m.fechaLocal, (bytesPorDia.get(m.fechaLocal) ?? 0) + m.sizeBytes);
   }
@@ -611,26 +614,53 @@ export async function obtenerMetricasFirestore(
     : reportesA.datos.map((r) => r.custodioUid);
   const nombres = await obtenerNombresCustodios(uids, respaldo);
 
-  const reportesHoy =
-    usarAgregados && hoyEnRango ? reportesA.datos.filter((r) => r.fechaLocal === hoy) : [];
-  const mediosHoy =
-    usarAgregados && hoyEnRango && conMedios
-      ? (await traerMedios({ desde: hoy, hasta: hoy }, clienteId)).datos
-      : [];
+  // Días que se leen directo en vez de salir del agregado: el día actual (aún sin
+  // consolidar) y cualquier día cerrado SIN documento de `metricas_diarias`. La
+  // consolidación corre a las 06:15 MX, así que entre medianoche y esa hora el día de
+  // ayer todavía no tiene agregado; un fallo del job deja el mismo hueco. Sin este
+  // llenado, esos días desaparecían de rankings y gráficas en silencio.
+  const diasDirectos = new Set<string>();
+  if (usarAgregados) {
+    const fechasAgregadas = new Set(agregados.map((a) => a.fecha));
+    for (const dia of diasDelRango({ desde: periodo.desde, hasta: hastaAgregados })) {
+      if (!fechasAgregadas.has(dia)) diasDirectos.add(dia);
+    }
+    if (hoyEnRango) diasDirectos.add(hoy);
+  }
+  const reportesDirectos = usarAgregados
+    ? reportesA.datos.filter((r) => diasDirectos.has(r.fechaLocal))
+    : [];
+
+  // Medios de esos días: una lectura acotada que cubre del primer al último día directo,
+  // filtrada en memoria a los días que faltan. Solo se paga si hay reportes directos que
+  // los respalden (sin reportes no hay medios que leer). Si el periodo no tiene
+  // agregados, la lectura directa de siempre (más abajo) cubre todo.
+  let mediosDirectos: MedioLite[] = [];
+  let mediosDirectosRecortados = false;
+  if (usarAgregados && conMedios && reportesDirectos.length > 0) {
+    const dias = [...new Set(reportesDirectos.map((r) => r.fechaLocal))].sort();
+    const lectura = await traerMedios(
+      { desde: dias[0]!, hasta: dias[dias.length - 1]! },
+      clienteId,
+    );
+    mediosDirectos = lectura.datos.filter((m) => diasDirectos.has(m.fechaLocal));
+    mediosDirectosRecortados = lectura.recortado;
+  }
 
   let graficasDelPeriodo: GraficasReporte;
   let porCustodio: EstadisticaCustodio[];
   let porUnidad: EstadisticaUnidad[];
-  let mediosRecortados = false;
+  let mediosRecortados: boolean;
 
   if (usarAgregados) {
+    mediosRecortados = mediosDirectosRecortados;
     graficasDelPeriodo = {
-      descartesPorMotivo: descartesDeAgregados(agregados, reportesHoy),
-      capturasPorHora: capturasPorHoraDeAgregados(agregados, mediosHoy),
-      gbAcumulados: gbAcumuladosDeAgregados(agregados, mediosHoy),
+      descartesPorMotivo: descartesDeAgregados(agregados, reportesDirectos),
+      capturasPorHora: capturasPorHoraDeAgregados(agregados, mediosDirectos),
+      gbAcumulados: gbAcumuladosDeAgregados(agregados, mediosDirectos),
     };
-    porCustodio = porCustodioDeAgregados(agregados, reportesHoy, nombres);
-    porUnidad = porUnidadDeAgregados(agregados, reportesHoy);
+    porCustodio = porCustodioDeAgregados(agregados, reportesDirectos, nombres);
+    porUnidad = porUnidadDeAgregados(agregados, reportesDirectos);
   } else {
     const mediosA = conMedios
       ? await traerMedios(periodo, clienteId)
@@ -707,9 +737,10 @@ export async function obtenerEstadisticasDeEnviosFirestore(
   // Días cerrados desde los agregados. Un fallo de lectura (índice sin desplegar,
   // colección ausente) cae a la lectura directa del periodo completo, como el dashboard.
   let recortado = false;
+  let agregados: DocMetricaDiaria[] = [];
   try {
     if (hayDiasAgregados) {
-      const agregados = await traerMetricasDiarias(periodo.desde, hastaAgregados, clienteId);
+      agregados = await traerMetricasDiarias(periodo.desde, hastaAgregados, clienteId);
       for (const a of agregados) {
         for (const [shipmentId, e] of Object.entries(a.porEnvio)) {
           // Los reportes sin vínculo no son un envío real: se excluyen en sus dos formas
@@ -740,12 +771,34 @@ export async function obtenerEstadisticasDeEnviosFirestore(
     return { envios: [...porEnvio.values()], recortado };
   }
 
+  // Días cerrados SIN agregado (la consolidación corre a las 06:15 MX: entre medianoche
+  // y esa hora ayer aún no la tiene; un fallo del job deja el mismo hueco). Se leen
+  // directo, acotado al tramo que falta, para que no desaparezcan de los conteos.
+  if (hayDiasAgregados) {
+    const fechasAgregadas = new Set(agregados.map((a) => a.fecha));
+    const diasFaltantes = diasDelRango({ desde: periodo.desde, hasta: hastaAgregados }).filter(
+      (dia) => !fechasAgregadas.has(dia),
+    );
+    if (diasFaltantes.length > 0) {
+      const lectura = await traerReportes(
+        { desde: diasFaltantes[0]!, hasta: diasFaltantes[diasFaltantes.length - 1]! },
+        clienteId,
+      );
+      recortado = recortado || lectura.recortado;
+      const faltantes = new Set(diasFaltantes);
+      acumularEnviosDeReportes(
+        lectura.datos.filter((r) => faltantes.has(r.fechaLocal)),
+        porEnvio,
+      );
+    }
+  }
+
   // Día actual: lectura directa acotada a un solo día.
   const hoyEnRango = hoy >= periodo.desde && hoy <= periodo.hasta;
   if (hoyEnRango) {
-    const reportesHoy = await traerReportes({ desde: hoy, hasta: hoy }, clienteId);
-    recortado = reportesHoy.recortado;
-    acumularEnviosDeReportes(reportesHoy.datos, porEnvio);
+    const reportesDeHoy = await traerReportes({ desde: hoy, hasta: hoy }, clienteId);
+    recortado = recortado || reportesDeHoy.recortado;
+    acumularEnviosDeReportes(reportesDeHoy.datos, porEnvio);
   }
 
   return { envios: [...porEnvio.values()], recortado };

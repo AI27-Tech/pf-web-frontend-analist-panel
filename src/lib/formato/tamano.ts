@@ -16,23 +16,28 @@ export function formatearBytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / KB))} KB`;
 }
 
+/** Formateadores de hora en zona de México, construidos una sola vez: se usan por cada
+ *  fila o tarjeta de la galería y el expediente, no una vez por pantalla. */
+const FORMATO_HORA_CON_SEGUNDOS = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'America/Mexico_City',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+const FORMATO_HORA = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'America/Mexico_City',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
 /** Hora local de México en formato de 24 horas con segundos `HH:MM:SS`. */
 export function horaLocalConSegundos(instante: Date): string {
-  return new Intl.DateTimeFormat('es-MX', {
-    timeZone: 'America/Mexico_City',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(instante);
+  return FORMATO_HORA_CON_SEGUNDOS.format(instante);
 }
 
 /** Hora local de México en formato de 24 horas `HH:MM`, para la esquina de la celda. */
 export function horaLocal(instante: Date): string {
-  return new Intl.DateTimeFormat('es-MX', {
-    timeZone: 'America/Mexico_City',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(instante);
+  return FORMATO_HORA.format(instante);
 }

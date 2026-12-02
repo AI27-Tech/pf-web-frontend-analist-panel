@@ -17,10 +17,8 @@ import { formatearBytes, horaLocalConSegundos } from '@/lib/formato/tamano';
  * Sólo se muestran datos reales: no hay sección por etiqueta (ver RETIRO DE ETIQUETADO),
  * así que la rejilla es plana sobre `medios`.
  *
- * Miniaturas: para un medio de muestra (`esMuestra`, ver `features/galeria/provisional`)
- * se usa el SVG local determinista, igual que en la galería; para uno real se resuelve
- * `urlMiniatura` contra Storage. El visor, en cambio, siempre pide el original en grande
- * vía `resolverImagenVisor`.
+ * Miniaturas: cada tarjeta resuelve `urlMiniatura` contra Storage. El visor, en cambio,
+ * siempre pide el original en grande vía `resolveUrl`.
  *
  * Visor: se usa el `Visor` nativo de la librería en vez de uno propio.
  */

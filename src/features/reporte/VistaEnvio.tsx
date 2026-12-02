@@ -1,5 +1,5 @@
 import { Badge, Button, type BadgeVariant } from '@ai27-tech/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, FileCheck2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -12,6 +12,10 @@ import type { CicloViaje, EnvioSeguimiento } from '@/lib/datos/tipos';
 
 import { CorregirVinculoModal } from './CorregirVinculoModal';
 import { ReporteCargando, ReporteError } from './estados';
+
+/** Miniaturas que se dibujan por seguimiento. El resto se abre en el expediente: una
+ *  rejilla sin tope dispararía una URL de Storage por cada archivo del envío. */
+const TOPE_MINIATURAS = 12;
 
 const CICLO: Record<CicloViaje, { etiqueta: string; variant: BadgeVariant }> = {
   ACTIVO: { etiqueta: 'Activo', variant: 'secure' },
@@ -33,6 +37,7 @@ export interface VistaEnvioProps {
 
 export function VistaEnvio({ shipmentId }: VistaEnvioProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [perfil, setPerfil] = useState<PerfilPanel | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<EnvioSeguimiento | null>(null);
 
@@ -168,7 +173,7 @@ export function VistaEnvio({ shipmentId }: VistaEnvioProps) {
                   no existen en Storage; el conteo y el expediente cubren la revisión. */}
               {!datosMockActivos && seguimiento.medios.length > 0 && (
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-                  {seguimiento.medios.map((medio) => (
+                  {seguimiento.medios.slice(0, TOPE_MINIATURAS).map((medio) => (
                     <Miniatura
                       key={medio.id}
                       medio={medio}
@@ -178,6 +183,12 @@ export function VistaEnvio({ shipmentId }: VistaEnvioProps) {
                     />
                   ))}
                 </div>
+              )}
+              {!datosMockActivos && seguimiento.medios.length > TOPE_MINIATURAS && (
+                <p className="text-text-muted mt-2 text-xs">
+                  Mostrando {TOPE_MINIATURAS} de {seguimiento.medios.length} evidencias. «Ver
+                  expediente» abre todas.
+                </p>
               )}
             </article>
           ))
@@ -190,7 +201,11 @@ export function VistaEnvio({ shipmentId }: VistaEnvioProps) {
           onCerrar={() => setCorrigiendo(null)}
           onGuardado={() => {
             setCorrigiendo(null);
-            void consulta.refetch();
+            // El vínculo cambió: releen las vistas de envío (este y el anterior), los
+            // conteos del tablero y los de la tab Envíos, no solo esta vista.
+            void queryClient.invalidateQueries({ queryKey: ['envio'] });
+            void queryClient.invalidateQueries({ queryKey: ['metricas'] });
+            void queryClient.invalidateQueries({ queryKey: ['estadisticas-envios'] });
           }}
         />
       )}
