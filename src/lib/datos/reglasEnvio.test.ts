@@ -13,6 +13,7 @@ const VALIDO: DatosEnvio = {
   shipmentId: '7001886000',
   lineaTransportista: 'Transportes del Norte S.A. de C.V.',
   numeroEconomico: '042',
+  numeroEconomico2: '',
   bitacoraLegacyId: 'AB8398334',
 };
 
@@ -65,6 +66,7 @@ describe('validarEnvio', () => {
       shipmentId: '',
       lineaTransportista: '',
       numeroEconomico: '',
+      numeroEconomico2: '',
       bitacoraLegacyId: '',
     });
     expect(Object.keys(errores).sort()).toEqual([
@@ -109,6 +111,13 @@ describe('validarEnvio', () => {
   it('un número económico sin letras ni dígitos no cuenta', () => {
     expect(validarEnvio({ ...VALIDO, numeroEconomico: '--' }).numeroEconomico).toBeDefined();
   });
+
+  it('el segundo número económico es opcional: vacío o capturado, nunca es error', () => {
+    expect(validarEnvio(VALIDO)).toEqual({});
+    expect(validarEnvio({ ...VALIDO, numeroEconomico2: '037' })).toEqual({});
+    // Puede repetir el primero: no hay regla de negocio sobre el segundo.
+    expect(validarEnvio({ ...VALIDO, numeroEconomico2: '042' })).toEqual({});
+  });
 });
 
 describe('normalizarDatosEnvio', () => {
@@ -125,6 +134,13 @@ describe('normalizarDatosEnvio', () => {
   it('la bitácora conserva mayúsculas/minúsculas y recorta y colapsa espacios', () => {
     const resultado = normalizarDatosEnvio({ ...VALIDO, bitacoraLegacyId: '  Ref   Libre / 123 ' });
     expect(resultado.bitacoraLegacyId).toBe('Ref Libre / 123');
+  });
+
+  it('el segundo número económico se normaliza como el primero; vacío queda vacío', () => {
+    expect(normalizarDatosEnvio({ ...VALIDO, numeroEconomico2: ' ab-37 ' }).numeroEconomico2).toBe(
+      'AB37',
+    );
+    expect(normalizarDatosEnvio(VALIDO).numeroEconomico2).toBe('');
   });
 });
 

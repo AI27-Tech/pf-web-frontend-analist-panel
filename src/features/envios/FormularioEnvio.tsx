@@ -25,6 +25,7 @@ const VACIO: DatosEnvio = {
   shipmentId: '',
   lineaTransportista: '',
   numeroEconomico: '',
+  numeroEconomico2: '',
   bitacoraLegacyId: '',
 };
 
@@ -64,8 +65,9 @@ const MENSAJES_FALLO: Record<CausaFalloRegistro, { titulo: string; detalle: stri
 /**
  * Formulario de alta de envíos de Checklist (Echo 06).
  *
- * Pide los cuatro datos del envío y nada más: la empresa la asigna la función de alta desde
- * el perfil de la cuenta. El resultado se muestra solo cuando la función lo confirma:
+ * Pide los datos del envío y nada más: la empresa la asigna la función de alta desde el
+ * perfil de la cuenta. El segundo número económico es opcional y solo dato del registro.
+ * El resultado se muestra solo cuando la función lo confirma:
  *
  * - éxito: se vacía el formulario y el envío pasa a «Registros recientes»;
  * - duplicado o error: la captura se conserva intacta para corregir o reintentar.
@@ -253,6 +255,23 @@ export function FormularioEnvio({
                 numerosQuery.isPending
                   ? 'Cargando números económicos…'
                   : 'Busca o escribe un número económico, ej. 001'
+              }
+            />
+          </FormField>
+
+          <FormField
+            label="Número económico 2 (opcional)"
+            helpText="Opcional: se guarda con el envío, pero el relevo y los reportes siguen usando el primero."
+          >
+            <NumeroEconomicoCombobox
+              value={datos.numeroEconomico2}
+              onChange={(valor) => editar('numeroEconomico2', valor)}
+              opciones={opciones}
+              disabled={enviando}
+              placeholder={
+                numerosQuery.isPending
+                  ? 'Cargando números económicos…'
+                  : 'Otro número económico, si aplica'
               }
             />
           </FormField>
