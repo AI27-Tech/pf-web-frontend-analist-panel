@@ -7,8 +7,7 @@
  * `'incidencia'`, `'documento'`, `'candado'`) son los del contrato del productor.
  */
 
-import type { FiltrosViaje, Viaje, ViajesPage } from './tipos';
-import { queryViajes } from './viajesQuery';
+import type { Viaje } from './tipos';
 
 export const viajesEstaticos: Viaje[] = [
   {
@@ -543,11 +542,14 @@ export const viajesEstaticos: Viaje[] = [
   },
 ];
 
-/** Envuelve `queryViajes` sobre el arreglo estático. Sin `setTimeout`: un retardo
- *  artificial haría lentas las pruebas de Playwright sin enseñar nada que el estado
- *  de carga no se pueda probar directamente con Vitest sobre `queryViajes`. */
-export function listarViajesMock(filtros: FiltrosViaje): Promise<ViajesPage> {
-  return Promise.resolve(queryViajes(viajesEstaticos, filtros));
+/** La ventana de fechas sobre el arreglo estático, sin paginar: la pantalla aplica
+ *  `queryViajes` en memoria igual que contra Firestore. */
+export function listarVentanaViajesMock(rango: { desde: string; hasta: string }): Promise<Viaje[]> {
+  return Promise.resolve(
+    viajesEstaticos.filter(
+      (viaje) => viaje.fechaLocal >= rango.desde && viaje.fechaLocal <= rango.hasta,
+    ),
+  );
 }
 
 export function obtenerViajeMock(id: string): Promise<Viaje | null> {
