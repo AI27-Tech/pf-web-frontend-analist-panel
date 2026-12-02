@@ -53,7 +53,7 @@ export function viajesACsv(viajes: FilaViaje[]): string {
   return tablaACsv(
     ENCABEZADOS,
     viajes.map((v) => [
-      v.custodios.join(SEPARADOR_CUSTODIOS),
+      v.custodios.map((custodio) => custodio.nombre).join(SEPARADOR_CUSTODIOS),
       v.placas,
       v.fechaLocal,
       v.fotos,

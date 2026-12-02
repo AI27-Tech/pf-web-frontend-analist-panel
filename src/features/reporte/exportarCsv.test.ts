@@ -9,7 +9,7 @@ function viaje(parcial: Partial<FilaViaje> = {}): FilaViaje {
   return {
     id: 'v1',
     placas: 'ABC-123',
-    custodios: ['Jesús Pérez'],
+    custodios: [{ uid: 'c1', nombre: 'Jesús Pérez' }],
     fechaLocal: '2026-09-01',
     fotos: 5,
     audios: 1,
@@ -58,14 +58,20 @@ describe('viajesACsv', () => {
 
   it('escapa comas, comillas dobles y saltos de línea', () => {
     const csv = viajesACsv([
-      viaje({ placas: 'A,B', custodios: ['Dijo "hola"', 'Línea1\nLínea2'] }),
+      viaje({
+        placas: 'A,B',
+        custodios: [
+          { uid: 'c1', nombre: 'Dijo "hola"' },
+          { uid: 'c2', nombre: 'Línea1\nLínea2' },
+        ],
+      }),
     ]);
     expect(csv).toContain('"A,B"');
     expect(csv).toContain('"Dijo ""hola"" | Línea1\nLínea2"');
   });
 
   it.each(['=SUMA(A1:A2)', '+1', '-1', '@x'])('neutraliza la fórmula %s', (valor) => {
-    const csv = viajesACsv([viaje({ custodios: [valor] })]);
+    const csv = viajesACsv([viaje({ custodios: [{ uid: 'c1', nombre: valor }] })]);
     // La celda ya no empieza con el carácter de fórmula: lleva un apóstrofo delante
     // (y papaparse la entrecomilla).
     expect(lineas(csv)[1]).toBe(`"'${valor}",ABC-123,2026-09-01,5,1,6`);
@@ -77,7 +83,14 @@ describe('viajesACsv', () => {
   });
 
   it('viaje con varios custodios los une con " | "', () => {
-    const csv = viajesACsv([viaje({ custodios: ['Jesús Pérez', 'Mayra García'] })]);
+    const csv = viajesACsv([
+      viaje({
+        custodios: [
+          { uid: 'c1', nombre: 'Jesús Pérez' },
+          { uid: 'c2', nombre: 'Mayra García' },
+        ],
+      }),
+    ]);
     expect(lineas(csv)[1]).toBe('Jesús Pérez | Mayra García,ABC-123,2026-09-01,5,1,6');
   });
 

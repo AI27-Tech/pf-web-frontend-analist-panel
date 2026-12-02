@@ -209,7 +209,7 @@ export function rankingNumerosEconomicosACsv(porViaje: FilaViaje[]): string {
     acc.viajes += 1;
     acc.fotos += v.fotos;
     acc.audios += v.audios;
-    for (const nombre of v.custodios) acc.unidades.add(nombre);
+    for (const custodio of v.custodios) acc.unidades.add(custodio.uid);
   }
 
   const filas = [...porPlaca.entries()]
@@ -294,8 +294,8 @@ const ENCABEZADOS_ACTIVIDAD_UNIDAD = [
  * Actividad por unidad. Una fila por unidad de `porCustodio`.
  *
  * - Un «día activo» es un día con un viaje en el que la unidad participó
- *   (`FilaViaje.custodios`). El cruce es por NOMBRE, como en `filtros.ts`; si dos
- *   custodios comparten nombre, sus días se mezclan.
+ *   (`FilaViaje.custodios`). El cruce es por `uid`: dos custodios homónimos no mezclan
+ *   sus días.
  * - `Seguimientos` y `Total de evidencias` salen de `porCustodio`, que los cuenta por uid. No
  *   se suman desde `porViaje` porque un viaje con varios custodios se contaría completo
  *   para cada uno.
@@ -314,14 +314,14 @@ export function actividadPorUnidadACsv(
   const diasPeriodo = diasDelRango(rango);
   const diasValidos = new Set(diasPeriodo);
 
-  const diasPorNombre = new Map<string, Set<string>>();
+  const diasPorUid = new Map<string, Set<string>>();
   for (const v of porViaje) {
     if (!diasValidos.has(v.fechaLocal)) continue;
-    for (const nombre of v.custodios) {
-      let dias = diasPorNombre.get(nombre);
+    for (const custodio of v.custodios) {
+      let dias = diasPorUid.get(custodio.uid);
       if (!dias) {
         dias = new Set();
-        diasPorNombre.set(nombre, dias);
+        diasPorUid.set(custodio.uid, dias);
       }
       dias.add(v.fechaLocal);
     }
@@ -329,7 +329,7 @@ export function actividadPorUnidadACsv(
 
   const filas = porCustodio
     .map((c) => {
-      const dias = [...(diasPorNombre.get(c.nombre) ?? [])].sort();
+      const dias = [...(diasPorUid.get(c.uid) ?? [])].sort();
       return { c, dias, total: c.fotos + c.audios };
     })
     .sort(

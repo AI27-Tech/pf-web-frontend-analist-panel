@@ -311,7 +311,10 @@ function agruparPorViaje(reportes: ReporteLite[], nombres: Map<string, string>):
   return reportes.map((r) => ({
     id: r.id,
     placas: r.placas,
-    custodios: r.custodioUid === '' ? [] : [nombres.get(r.custodioUid) ?? r.custodioUid],
+    custodios:
+      r.custodioUid === ''
+        ? []
+        : [{ uid: r.custodioUid, nombre: nombres.get(r.custodioUid) ?? r.custodioUid }],
     fechaLocal: r.fechaLocal,
     fotos: r.fotos,
     audios: r.audios,

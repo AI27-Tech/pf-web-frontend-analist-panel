@@ -245,7 +245,7 @@ describe('obtenerMetricasFirestore (lectura acotada + agregación en cliente)', 
       {
         id: 'v1',
         placas: 'ABC-123',
-        custodios: ['Custodio c1'],
+        custodios: [{ uid: 'c1', nombre: 'Custodio c1' }],
         fechaLocal: '2026-09-10',
         fotos: 2,
         audios: 1,

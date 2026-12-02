@@ -117,13 +117,20 @@ export interface EstadisticaCustodio {
   audios: number;
 }
 
+/** Custodio que participó en un viaje: el `uid` cruza con `EstadisticaCustodio` y el
+ *  nombre es lo que se muestra. Cruzar por nombre mezclaría a dos custodios homónimos. */
+export interface CustodioDeViaje {
+  uid: string;
+  nombre: string;
+}
+
 /** Fila de la tabla «Registro por viaje» del reporte: un viaje del periodo con sus
  *  conteos de medios y los custodios que participaron. */
 export interface FilaViaje {
   id: string;
   placas: string;
-  /** Nombres resueltos de los custodios que participaron en el viaje. */
-  custodios: string[];
+  /** Custodios que participaron en el viaje, con uid y nombre resuelto. */
+  custodios: CustodioDeViaje[];
   fechaLocal: string;
   fotos: number;
   audios: number;

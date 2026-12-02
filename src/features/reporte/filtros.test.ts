@@ -19,7 +19,7 @@ const viajes: FilaViaje[] = [
   {
     id: 'v1',
     placas: 'ABC-123',
-    custodios: ['Jesús Pérez'],
+    custodios: [{ uid: 'c1', nombre: 'Jesús Pérez' }],
     fechaLocal: '2026-09-01',
     fotos: 5,
     audios: 1,
@@ -30,7 +30,7 @@ const viajes: FilaViaje[] = [
   {
     id: 'v2',
     placas: 'XYZ-789',
-    custodios: ['Mayra García'],
+    custodios: [{ uid: 'c2', nombre: 'Mayra García' }],
     fechaLocal: '2026-09-02',
     fotos: 4,
     audios: 0,
@@ -41,7 +41,10 @@ const viajes: FilaViaje[] = [
   {
     id: 'v3',
     placas: 'ABC-123',
-    custodios: ['Jesús Pérez', 'Mayra García'],
+    custodios: [
+      { uid: 'c1', nombre: 'Jesús Pérez' },
+      { uid: 'c2', nombre: 'Mayra García' },
+    ],
     fechaLocal: '2026-09-03',
     fotos: 5,
     audios: 1,
@@ -102,32 +105,41 @@ describe('filtrarCustodios', () => {
 
 describe('filtrarViajes', () => {
   it('sin filtro devuelve todos', () => {
-    expect(filtrarViajes(viajes, FILTRO_VACIO, custodios)).toHaveLength(3);
+    expect(filtrarViajes(viajes, FILTRO_VACIO)).toHaveLength(3);
   });
 
   it('texto: coincide por placa', () => {
-    const r = filtrarViajes(viajes, filtro({ texto: 'xyz' }), custodios);
+    const r = filtrarViajes(viajes, filtro({ texto: 'xyz' }));
     expect(r.map((v) => v.id)).toEqual(['v2']);
   });
 
   it('texto: coincide por nombre de custodio', () => {
-    const r = filtrarViajes(viajes, filtro({ texto: 'perez' }), custodios);
+    const r = filtrarViajes(viajes, filtro({ texto: 'perez' }));
     expect(r.map((v) => v.id)).toEqual(['v1', 'v3']);
   });
 
-  it('custodio: viajes donde participó ese uid (cruce por nombre)', () => {
-    const r = filtrarViajes(viajes, filtro({ custodio: 'c2' }), custodios);
+  it('custodio: viajes donde participó ese uid (cruce por uid)', () => {
+    const r = filtrarViajes(viajes, filtro({ custodio: 'c2' }));
     expect(r.map((v) => v.id)).toEqual(['v2', 'v3']);
   });
 
   it('unidad: viajes de esa placa exacta', () => {
-    const r = filtrarViajes(viajes, filtro({ unidad: 'ABC-123' }), custodios);
+    const r = filtrarViajes(viajes, filtro({ unidad: 'ABC-123' }));
     expect(r.map((v) => v.id)).toEqual(['v1', 'v3']);
   });
 
   it('combina criterios con AND', () => {
     // custodio c1 (Jesús) + unidad ABC-123: v1 y v3.
-    const r = filtrarViajes(viajes, filtro({ custodio: 'c1', unidad: 'ABC-123' }), custodios);
+    const r = filtrarViajes(viajes, filtro({ custodio: 'c1', unidad: 'ABC-123' }));
     expect(r.map((v) => v.id)).toEqual(['v1', 'v3']);
+  });
+
+  it('dos custodios homónimos no se mezclan: el filtro acota por uid, no por nombre', () => {
+    const homonimos: FilaViaje[] = [
+      { ...viajes[0]!, id: 'h1', custodios: [{ uid: 'c1', nombre: 'Jesús Pérez' }] },
+      { ...viajes[1]!, id: 'h2', custodios: [{ uid: 'c9', nombre: 'Jesús Pérez' }] },
+    ];
+    const r = filtrarViajes(homonimos, filtro({ custodio: 'c1' }));
+    expect(r.map((v) => v.id)).toEqual(['h1']);
   });
 });

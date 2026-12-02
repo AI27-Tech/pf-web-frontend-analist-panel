@@ -8,7 +8,7 @@ function fila(extra: Partial<FilaViaje>): FilaViaje {
   return {
     id: 'r-1',
     placas: '042',
-    custodios: ['u-1'],
+    custodios: [{ uid: 'u-1', nombre: 'u-1' }],
     fechaLocal: '2026-11-26',
     fotos: 0,
     audios: 0,
@@ -35,8 +35,22 @@ describe('estadisticasDeEnvios', () => {
 
   it('junta las unidades distintas en orden de aparición, sin repetir', () => {
     const porViaje = [
-      fila({ id: 'r-1', shipmentId: 'S-100', custodios: ['Ana', 'Beto'] }),
-      fila({ id: 'r-2', shipmentId: 'S-100', custodios: ['Ana', 'Caro'] }),
+      fila({
+        id: 'r-1',
+        shipmentId: 'S-100',
+        custodios: [
+          { uid: 'ana', nombre: 'Ana' },
+          { uid: 'beto', nombre: 'Beto' },
+        ],
+      }),
+      fila({
+        id: 'r-2',
+        shipmentId: 'S-100',
+        custodios: [
+          { uid: 'ana', nombre: 'Ana' },
+          { uid: 'caro', nombre: 'Caro' },
+        ],
+      }),
       fila({ id: 'r-3', shipmentId: 'S-100', custodios: [] }),
     ];
 

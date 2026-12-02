@@ -46,8 +46,8 @@ function coincide(valor: string, criterio: string): boolean {
  * - `texto`: el nombre del custodio contiene el criterio.
  * - `custodio`: es exactamente ese `uid`.
  * - `unidad`: el custodio participó en algún viaje de esa placa. Ese cruce necesita
- *   `porViaje`, porque `EstadisticaCustodio` no conoce placas por sí solo; se resuelve
- *   por el nombre del custodio, que es lo que `FilaViaje.custodios` guarda.
+ *   `porViaje` y se resuelve por `uid`, no por nombre: dos custodios homónimos no se
+ *   mezclan.
  */
 export function filtrarCustodios(
   custodios: EstadisticaCustodio[],
@@ -56,16 +56,20 @@ export function filtrarCustodios(
 ): EstadisticaCustodio[] {
   const criterio = filtro.texto.trim();
 
-  // Nombres de custodio que participaron en la placa seleccionada (si hay una).
-  const nombresEnUnidad =
+  // Uids de custodio que participaron en la placa seleccionada (si hay una).
+  const uidsEnUnidad =
     filtro.unidad === null
       ? null
-      : new Set(porViaje.filter((v) => v.placas === filtro.unidad).flatMap((v) => v.custodios));
+      : new Set(
+          porViaje
+            .filter((v) => v.placas === filtro.unidad)
+            .flatMap((v) => v.custodios.map((c) => c.uid)),
+        );
 
   return custodios.filter((c) => {
     if (criterio !== '' && !coincide(c.nombre, criterio)) return false;
     if (filtro.custodio !== null && c.uid !== filtro.custodio) return false;
-    if (nombresEnUnidad !== null && !nombresEnUnidad.has(c.nombre)) return false;
+    if (uidsEnUnidad !== null && !uidsEnUnidad.has(c.uid)) return false;
     return true;
   });
 }
@@ -74,30 +78,21 @@ export function filtrarCustodios(
  * Filtra la tabla de registro por viaje.
  *
  * - `texto`: las placas o alguno de los nombres de custodio contienen el criterio.
- * - `custodio`: el viaje incluye al custodio seleccionado. El cruce es por NOMBRE, porque
- *   `FilaViaje.custodios` guarda nombres resueltos, no uids; el nombre se obtiene de
- *   `porCustodio`.
+ * - `custodio`: el viaje incluye al custodio seleccionado, cruzado por `uid`.
  * - `unidad`: la placa del viaje es exactamente la seleccionada.
  */
-export function filtrarViajes(
-  viajes: FilaViaje[],
-  filtro: FiltroReporte,
-  porCustodio: EstadisticaCustodio[],
-): FilaViaje[] {
+export function filtrarViajes(viajes: FilaViaje[], filtro: FiltroReporte): FilaViaje[] {
   const criterio = filtro.texto.trim();
-
-  const nombreCustodio =
-    filtro.custodio === null
-      ? null
-      : (porCustodio.find((c) => c.uid === filtro.custodio)?.nombre ?? null);
 
   return viajes.filter((v) => {
     if (criterio !== '') {
       const enPlacas = coincide(v.placas, criterio);
-      const enCustodios = v.custodios.some((nombre) => coincide(nombre, criterio));
+      const enCustodios = v.custodios.some((c) => coincide(c.nombre, criterio));
       if (!enPlacas && !enCustodios) return false;
     }
-    if (nombreCustodio !== null && !v.custodios.includes(nombreCustodio)) return false;
+    if (filtro.custodio !== null && !v.custodios.some((c) => c.uid === filtro.custodio)) {
+      return false;
+    }
     if (filtro.unidad !== null && v.placas !== filtro.unidad) return false;
     return true;
   });
