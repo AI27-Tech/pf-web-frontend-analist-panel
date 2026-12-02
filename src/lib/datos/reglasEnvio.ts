@@ -4,8 +4,8 @@
  *
  * Los cuatro campos y sus formatos salen de la ficha técnica legacy y de las capturas de
  * Producto:
- * - Shipment ID: exactamente 10 dígitos.
- * - ID de bitácora: `AB` seguido de 7 dígitos (9 caracteres).
+ * - Shipment ID: 9 o 10 dígitos.
+ * - ID de bitácora: texto libre (hasta 120 caracteres), sin formato impuesto.
  * - Número económico: se compara con el mismo criterio con que Echo guarda `placas`
  *   (`normalizarPlaca` en `Fechas.kt` de la app): mayúsculas, solo letras y dígitos.
  * - Línea transportista: texto libre, obligatorio.
@@ -25,15 +25,17 @@ export interface DatosEnvio {
 export type CampoEnvio = keyof DatosEnvio;
 export type ErroresEnvio = Partial<Record<CampoEnvio, string>>;
 
+/** El Shipment ID admite 9 o 10 dígitos; 10 es el máximo que deja escribir el campo. */
+export const LONGITUD_MIN_SHIPMENT_ID = 9;
 export const LONGITUD_SHIPMENT_ID = 10;
-export const LONGITUD_BITACORA = 9;
+/** Tope de la bitácora libre. Tope de cordura, no regla de negocio: evita guardar un párrafo. */
+export const TOPE_BITACORA = 120;
 /** Tope de la línea transportista. Evita pegar un párrafo; no es una regla de negocio. */
 export const TOPE_LINEA_TRANSPORTISTA = 120;
 /** Tope del número económico escrito a mano. Igual que el anterior: solo limita el campo. */
 export const TOPE_NUMERO_ECONOMICO = 20;
 
-const PATRON_SHIPMENT_ID = /^\d{10}$/;
-const PATRON_BITACORA = /^AB\d{7}$/;
+const PATRON_SHIPMENT_ID = /^\d{9,10}$/;
 
 /**
  * Número económico en la forma en que se guarda: mayúsculas, solo letras y dígitos. Es el
@@ -49,20 +51,17 @@ export function normalizarShipmentId(texto: string): string {
   return texto.replace(/\D/g, '').slice(0, LONGITUD_SHIPMENT_ID);
 }
 
-/** Lo que se acepta al escribir la bitácora: mayúsculas y alfanuméricos, hasta 9. */
+/**
+ * Lo que se acepta al escribir la bitácora: texto libre, hasta 120 caracteres. Conserva
+ * mayúsculas, minúsculas y símbolos tal como se escriben; el recorte de espacios al borde
+ * y el colapso de espacios repetidos se hacen al normalizar los datos para enviar.
+ */
 export function normalizarBitacora(texto: string): string {
-  return texto
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, LONGITUD_BITACORA);
+  return texto.slice(0, TOPE_BITACORA);
 }
 
 export function esShipmentIdValido(valor: string): boolean {
   return PATRON_SHIPMENT_ID.test(valor);
-}
-
-export function esBitacoraValida(valor: string): boolean {
-  return PATRON_BITACORA.test(valor);
 }
 
 /** Mensajes de error por campo. Vacío (`{}`) significa que los cuatro datos son válidos. */
@@ -71,7 +70,7 @@ export function validarEnvio(datos: DatosEnvio): ErroresEnvio {
   if (datos.shipmentId === '') {
     errores.shipmentId = 'Captura el Shipment ID.';
   } else if (!esShipmentIdValido(datos.shipmentId)) {
-    errores.shipmentId = `El Shipment ID son ${LONGITUD_SHIPMENT_ID} dígitos y llevas ${datos.shipmentId.length}.`;
+    errores.shipmentId = `El Shipment ID son 9 o 10 dígitos y llevas ${datos.shipmentId.length}.`;
   }
   if (datos.lineaTransportista.trim() === '') {
     errores.lineaTransportista = 'Captura la línea transportista.';
@@ -79,24 +78,27 @@ export function validarEnvio(datos: DatosEnvio): ErroresEnvio {
   if (normalizarEconomico(datos.numeroEconomico) === '') {
     errores.numeroEconomico = 'Elige o escribe el número económico.';
   }
-  if (!esBitacoraValida(datos.bitacoraLegacyId)) {
-    errores.bitacoraLegacyId = 'La bitácora es AB seguido de 7 dígitos.';
+  const bitacora = datos.bitacoraLegacyId.trim().replace(/\s+/g, ' ');
+  if (bitacora === '') {
+    errores.bitacoraLegacyId = 'Captura el ID de la bitácora.';
+  } else if (bitacora.length > TOPE_BITACORA) {
+    errores.bitacoraLegacyId = `El ID de la bitácora admite hasta ${TOPE_BITACORA} caracteres.`;
   }
   return errores;
 }
 
 /**
  * Forma canónica de la captura: es lo que se envía a la función de alta. La línea
- * transportista se recorta y se colapsan los espacios repetidos; el resto ya llega
- * normalizado desde el formulario, pero se vuelve a aplicar para que quien llame a la capa
- * de datos no dependa de eso.
+ * transportista y la bitácora se recortan y se colapsan los espacios repetidos; el resto ya
+ * llega normalizado desde el formulario, pero se vuelve a aplicar para que quien llame a la
+ * capa de datos no dependa de eso.
  */
 export function normalizarDatosEnvio(datos: DatosEnvio): DatosEnvio {
   return {
     shipmentId: datos.shipmentId.trim(),
     lineaTransportista: datos.lineaTransportista.trim().replace(/\s+/g, ' '),
     numeroEconomico: normalizarEconomico(datos.numeroEconomico),
-    bitacoraLegacyId: datos.bitacoraLegacyId.trim().toUpperCase(),
+    bitacoraLegacyId: datos.bitacoraLegacyId.trim().replace(/\s+/g, ' '),
   };
 }
 

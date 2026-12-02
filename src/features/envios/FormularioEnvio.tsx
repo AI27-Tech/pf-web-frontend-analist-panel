@@ -3,10 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  LONGITUD_BITACORA,
   LONGITUD_SHIPMENT_ID,
   normalizarBitacora,
   normalizarShipmentId,
+  TOPE_BITACORA,
   validarEnvio,
   type CampoEnvio,
   type DatosEnvio,
@@ -262,17 +262,16 @@ export function FormularioEnvio({
             error={errorVisible('bitacoraLegacyId')}
             helpText={
               <span className="cifras-tabulares">
-                {datos.bitacoraLegacyId.length}/{LONGITUD_BITACORA} caracteres (AB + 7 dígitos)
+                {datos.bitacoraLegacyId.length}/{TOPE_BITACORA} caracteres
               </span>
             }
           >
             <Input
               type="text"
               autoComplete="off"
-              autoCapitalize="characters"
               spellCheck={false}
-              placeholder="AB8398334"
-              maxLength={LONGITUD_BITACORA}
+              placeholder="Referencia de bitácora"
+              maxLength={TOPE_BITACORA}
               value={datos.bitacoraLegacyId}
               state={errorVisible('bitacoraLegacyId') ? 'error' : undefined}
               disabled={enviando}

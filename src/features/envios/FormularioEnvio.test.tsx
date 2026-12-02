@@ -82,16 +82,16 @@ describe('Sección Envíos (formulario del checklist)', () => {
     expect(botonRegistrar()).toBeDisabled();
   });
 
-  it('el Shipment ID acepta solo dígitos (10) y la bitácora se pone en mayúsculas (9)', async () => {
+  it('el Shipment ID acepta solo dígitos (hasta 10) y la bitácora es texto libre (hasta 120)', async () => {
     renderizar();
     const usuario = userEvent.setup();
     await usuario.type(campoShipment(), '70a01-886000999');
     expect(campoShipment()).toHaveValue('7001886000');
     expect(screen.getByText('10/10 dígitos')).toBeInTheDocument();
 
-    await usuario.type(campoBitacora(), 'ab-83983340000');
-    expect(campoBitacora()).toHaveValue('AB8398334');
-    expect(screen.getByText(/9\/9 caracteres/)).toBeInTheDocument();
+    await usuario.type(campoBitacora(), 'Ref. Libre / 123');
+    expect(campoBitacora()).toHaveValue('Ref. Libre / 123');
+    expect(screen.getByText(/16\/120 caracteres/)).toBeInTheDocument();
   });
 
   it('sugiere las transportistas ya usadas y permite elegir una de la lista', async () => {
