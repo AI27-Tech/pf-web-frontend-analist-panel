@@ -289,7 +289,12 @@ export function GaleriaSection() {
           onClear={handleClearFilters}
           showClear={Object.keys(filterValues).length > 0 || searchValue.length > 0}
           searchValue={searchValue}
-          onSearchChange={setSearchValue}
+          onSearchChange={(valor) => {
+            setSearchValue(valor);
+            // La búsqueda acota resultados: sin reiniciar la página, una página alta
+            // quedaría vacía aunque haya coincidencias en la primera.
+            setPage(1);
+          }}
           searchPlaceholder="Buscar en etiqueta, comentario, número económico o unidad..."
           showFilterCount={true}
           showActiveFilterChips={true}
