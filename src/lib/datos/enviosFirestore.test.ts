@@ -39,7 +39,10 @@ vi.mock('./envios', () => ({
   evaluarCorreccion: (...args: unknown[]) => evaluarCorreccionMock(...args),
 }));
 
-import { corregirVinculacionFirestore } from './enviosFirestore';
+import { getDoc, getDocs } from 'firebase/firestore';
+
+import { construirVistaEnvio, TOPE_ENVIO } from './envios';
+import { corregirVinculacionFirestore, obtenerVistaEnvioFirestore } from './enviosFirestore';
 
 /** Transacción falsa: `get` devuelve lo encolado y `update` se registra para inspección. */
 function transaccionFalsa() {
@@ -164,5 +167,65 @@ describe('corregirVinculacionFirestore (camino de escritura)', () => {
 
     expect(r).toEqual({ ok: true, cambio: false });
     expect(updates).toHaveLength(0);
+  });
+});
+
+describe('obtenerVistaEnvioFirestore (recorte en el tope de archivos)', () => {
+  const docMedio = (i: number) => ({
+    id: `m-${i}`,
+    data: () => ({
+      reporteId: 'r-1',
+      tipo: 'FOTO',
+      storagePath: `medios/r-1/m-${i}.jpg`,
+      fechaLocal: '2026-09-01',
+      createdAtDevice: { toDate: () => new Date('2026-09-01T15:00:00Z') },
+    }),
+  });
+
+  function prepararEnvio() {
+    vi.mocked(getDoc).mockResolvedValue({
+      exists: () => true,
+      data: () => ({ clienteId: 'Colgate', numeroEconomico: '042', vigente: true }),
+    } as never);
+    vi.mocked(construirVistaEnvio).mockClear();
+    // Primera lectura: los reportes del envío (uno).
+    vi.mocked(getDocs).mockReset();
+    vi.mocked(getDocs).mockResolvedValueOnce({
+      docs: [{ id: 'r-1', data: () => ({ clienteId: 'Colgate' }) }],
+    } as never);
+  }
+
+  it('con exactamente TOPE_ENVIO archivos no marca recorte', async () => {
+    prepararEnvio();
+    // 10 páginas llenas de 500 = 5000, y una página vacía que confirma que no hay más.
+    for (let p = 0; p < TOPE_ENVIO / 500; p += 1) {
+      vi.mocked(getDocs).mockResolvedValueOnce({
+        docs: Array.from({ length: 500 }, (_, i) => docMedio(p * 500 + i)),
+      } as never);
+    }
+    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [] } as never);
+
+    await obtenerVistaEnvioFirestore('7001886000');
+
+    const args = vi.mocked(construirVistaEnvio).mock.calls[0];
+    expect((args?.[2] as unknown[]).length).toBe(TOPE_ENVIO);
+    expect(args?.[3]).toBe(false);
+  });
+
+  it('con más de TOPE_ENVIO archivos marca recorte y conserva solo el tope', async () => {
+    prepararEnvio();
+    for (let p = 0; p < TOPE_ENVIO / 500; p += 1) {
+      vi.mocked(getDocs).mockResolvedValueOnce({
+        docs: Array.from({ length: 500 }, (_, i) => docMedio(p * 500 + i)),
+      } as never);
+    }
+    // Un archivo de más: hay más que el tope.
+    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [docMedio(TOPE_ENVIO)] } as never);
+
+    await obtenerVistaEnvioFirestore('7001886000');
+
+    const args = vi.mocked(construirVistaEnvio).mock.calls[0];
+    expect((args?.[2] as unknown[]).length).toBe(TOPE_ENVIO);
+    expect(args?.[3]).toBe(true);
   });
 });
