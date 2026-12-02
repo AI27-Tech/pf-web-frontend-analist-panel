@@ -4,9 +4,7 @@
  * Arreglo estático de viajes para poder construir y ver la pantalla de lista.
  *
  * Los identificadores de `etiquetas` usados aquí (`'llegada'`, `'salida'`,
- * `'incidencia'`, `'documento'`, `'candado'`) coinciden a propósito con los `id` del
- * catálogo estático de `catalogosMock.ts`: si no coincidieran, el `Select` de
- * etiqueta ofrecería opciones que nunca devuelven un viaje.
+ * `'incidencia'`, `'documento'`, `'candado'`) son los del contrato del productor.
  */
 
 import type { FiltrosViaje, Viaje, ViajesPage } from './tipos';

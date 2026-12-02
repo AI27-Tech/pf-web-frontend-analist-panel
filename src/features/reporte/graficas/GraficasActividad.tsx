@@ -12,8 +12,8 @@ import {
   YAxis,
 } from 'recharts';
 
-import { PanelGrafica } from '@/features/sistema/graficas/PanelGrafica';
-import { COLORES, ESTILO_TOOLTIP } from '@/features/sistema/graficas/tema';
+import { PanelGrafica } from './PanelGrafica';
+import { COLORES, ESTILO_TOOLTIP } from './tema';
 import type { PuntoCategoria, PuntoSerie } from '@/lib/datos/metricas';
 
 /**

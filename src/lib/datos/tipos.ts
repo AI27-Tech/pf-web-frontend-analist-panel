@@ -154,20 +154,6 @@ export interface EstadisticaEnvio {
   unidades: string[];
 }
 
-/** Categoría de una etiqueta del catálogo (pf-app-custodio §5.1). */
-export type CategoriaEtiqueta = 'SITUACION' | 'EVIDENCIA';
-
-/**
- * Valor del catálogo de etiquetas.
- */
-export interface Etiqueta {
-  id: string;
-  nombre: string;
-  categoria?: CategoriaEtiqueta;
-  orden: number;
-  activo: boolean;
-}
-
 export interface FiltrosViaje {
   /** `YYYY-MM-DD` en zona de México. */
   desde: string;

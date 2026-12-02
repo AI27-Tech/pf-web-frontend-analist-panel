@@ -5,9 +5,7 @@ import type { Medio } from '@/lib/datos/tipos';
 
 import { ExpedienteGaleria } from './ExpedienteGaleria';
 
-/**
- * Medios de muestra (id `muestra-…`, como en `features/galeria/provisional.ts`)
- */
+/** Medios de prueba con la forma del contrato. */
 function crearMedio(sobrescribir: Partial<Medio>): Medio {
   return {
     id: 'muestra-0',

@@ -10,8 +10,8 @@ import {
   YAxis,
 } from 'recharts';
 
-import { PanelGrafica } from '@/features/sistema/graficas/PanelGrafica';
-import { COLORES, ESTILO_TOOLTIP } from '@/features/sistema/graficas/tema';
+import { PanelGrafica } from './PanelGrafica';
+import { COLORES, ESTILO_TOOLTIP } from './tema';
 import type { FilaViaje } from '@/lib/datos/tipos';
 
 import { SIN_ENVIO, estadisticasDeEnvios } from '../agregadosEnvios';
