@@ -24,8 +24,10 @@ export function estadisticasDeEnvios(porViaje: FilaViaje[]): EstadisticaEnvio[] 
     };
     actual.seguimientos += 1;
     actual.validaciones += viaje.fotos + viaje.audios;
-    for (const nombre of viaje.custodios) {
-      if (nombre !== '' && !actual.unidades.includes(nombre)) actual.unidades.push(nombre);
+    for (const custodio of viaje.custodios) {
+      if (custodio.nombre !== '' && !actual.unidades.includes(custodio.nombre)) {
+        actual.unidades.push(custodio.nombre);
+      }
     }
     porEnvio.set(clave, actual);
   }

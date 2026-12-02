@@ -139,6 +139,11 @@ export async function listarMedios(filtros: FiltrosMedio): Promise<MediosDelPeri
 
   const tope = filtros.limite ?? TOPE_GALERIA;
   const leidos: Medio[] = [];
+  // Documentos consumidos de Firestore (incluye los que el periodo descarta). Con número
+  // económico la consulta no acota por fecha, así que sin este tope se leería la historia
+  // completa de la unidad. Se reutiliza el tope del reporte de unidad.
+  let consumidos = 0;
+  let recortadoLectura = false;
   let cursor: QueryDocumentSnapshot | undefined;
 
   while (leidos.length <= tope) {
@@ -153,6 +158,7 @@ export async function listarMedios(filtros: FiltrosMedio): Promise<MediosDelPeri
 
     const pagina = await getDocs(query(collection(firestore, 'medios'), ...restricciones));
     for (const documento of pagina.docs) {
+      consumidos += 1;
       const medio = aMedio(documento.id, documento.data());
       if (enPeriodo(medio)) leidos.push(medio);
     }
@@ -160,10 +166,16 @@ export async function listarMedios(filtros: FiltrosMedio): Promise<MediosDelPeri
     // Una página incompleta es la última.
     const ultimo = pagina.docs[pagina.docs.length - 1];
     if (pagina.docs.length < tamano || !ultimo) break;
+    // Tope de lectura de la unidad completa: si la página vino llena y ya se consumió el
+    // tope, puede haber más archivos; se declara el recorte en vez de seguir leyendo.
+    if (filtros.placas && consumidos >= TOPE_UNIDAD) {
+      recortadoLectura = true;
+      break;
+    }
     cursor = ultimo;
   }
 
-  const recortado = leidos.length > tope;
+  const recortado = leidos.length > tope || recortadoLectura;
   const dentroDelTope = recortado ? leidos.slice(0, tope) : leidos;
 
   // Enriquecer con nombres de custodios
@@ -227,16 +239,33 @@ export async function listarMediosDeCustodioEnPeriodo(
 }
 
 /**
+ * Caché de URLs de descarga por ruta de Storage. Las URLs de Firebase con token no
+ * expiran, así que resolver la misma ruta dos veces es trabajo repetido: la galería y el
+ * expediente re-resuelven al paginar o volver a la vista. Vive mientras dure la sesión
+ * (se limpia al recargar); cada entrada es una cadena, no el archivo.
+ */
+const cacheUrls = new Map<string, string>();
+
+function urlDeRuta(ruta: string): Promise<string> {
+  const cached = cacheUrls.get(ruta);
+  if (cached !== undefined) return Promise.resolve(cached);
+  return getDownloadURL(ref(storage, ruta)).then((url) => {
+    cacheUrls.set(ruta, url);
+    return url;
+  });
+}
+
+/**
  * URL del archivo a tamaño completo, para el visor.
  *
  * El visor SIEMPRE usa ésta, nunca la miniatura: la miniatura es de 320px y el valor
  * del panel es poder leer lo que hay dentro de la foto. Ver docs/PLAN.md §5.
  */
 export function urlOriginal(medio: Medio): Promise<string> {
-  return getDownloadURL(ref(storage, medio.rutaOriginal));
+  return urlDeRuta(medio.rutaOriginal);
 }
 
 /** URL de la miniatura, sólo para rejillas y tiras de previsualización. */
 export function urlMiniatura(medio: Medio): Promise<string> {
-  return getDownloadURL(ref(storage, medio.rutaMiniatura ?? medio.rutaOriginal));
+  return urlDeRuta(medio.rutaMiniatura ?? medio.rutaOriginal);
 }

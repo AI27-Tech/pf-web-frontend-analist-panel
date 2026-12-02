@@ -99,4 +99,19 @@ describe('CorregirVinculoModal', () => {
     expect(await screen.findByText('No encontramos el envío.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Guardar$/ })).toBeDisabled();
   });
+
+  it('un fallo de red al validar muestra el error y no habilita guardar', async () => {
+    obtenerEnvio.mockRejectedValue(new Error('network'));
+    renderizar();
+    const usuario = userEvent.setup();
+
+    const campo = screen.getByRole('combobox', { name: /Shipment ID del destino/i });
+    await usuario.type(campo, '7001886000');
+    await usuario.tab();
+
+    expect(
+      await screen.findByText('No se pudo validar el envío. Revisa tu red e inténtalo de nuevo.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Guardar$/ })).toBeDisabled();
+  });
 });

@@ -58,26 +58,51 @@ function viaje(parcial: Partial<FilaViaje>): FilaViaje {
 const rango = { desde: '2026-09-01', hasta: '2026-09-04' };
 
 const viajes: FilaViaje[] = [
-  viaje({ id: 'v1', custodios: ['Ana'], fechaLocal: '2026-09-01', fotos: 5, audios: 1 }),
+  viaje({
+    id: 'v1',
+    custodios: [{ uid: 'a', nombre: 'Ana' }],
+    fechaLocal: '2026-09-01',
+    fotos: 5,
+    audios: 1,
+  }),
   viaje({
     id: 'v2',
     placas: 'XYZ-789',
-    custodios: ['Beto'],
+    custodios: [{ uid: 'b', nombre: 'Beto' }],
     fechaLocal: '2026-09-02',
     fotos: 4,
     hayNovedad: true,
   }),
   viaje({
     id: 'v3',
-    custodios: ['Ana', 'Beto'],
+    custodios: [
+      { uid: 'a', nombre: 'Ana' },
+      { uid: 'b', nombre: 'Beto' },
+    ],
     fechaLocal: '2026-09-03',
     fotos: 5,
     audios: 1,
   }),
-  viaje({ id: 'v4', placas: '', custodios: ['Ana'], fechaLocal: '2026-09-03', fotos: 1 }),
-  viaje({ id: 'v5', placas: 'XYZ-789', custodios: ['Beto'], fechaLocal: '2026-09-02' }),
+  viaje({
+    id: 'v4',
+    placas: '',
+    custodios: [{ uid: 'a', nombre: 'Ana' }],
+    fechaLocal: '2026-09-03',
+    fotos: 1,
+  }),
+  viaje({
+    id: 'v5',
+    placas: 'XYZ-789',
+    custodios: [{ uid: 'b', nombre: 'Beto' }],
+    fechaLocal: '2026-09-02',
+  }),
   // Fuera del rango de los reportes de actividad (termina el 09-04).
-  viaje({ id: 'v6', placas: 'QQQ-1', custodios: ['Ana'], fechaLocal: '2026-09-05' }),
+  viaje({
+    id: 'v6',
+    placas: 'QQQ-1',
+    custodios: [{ uid: 'a', nombre: 'Ana' }],
+    fechaLocal: '2026-09-05',
+  }),
 ];
 
 describe('nombreArchivoReporte', () => {
@@ -253,6 +278,29 @@ describe('actividadPorUnidadACsv', () => {
 
   it('lista vacía devuelve sólo los encabezados', () => {
     expect(lineas(actividadPorUnidadACsv([], viajes, rango))).toHaveLength(1);
+  });
+
+  it('dos custodios homónimos no mezclan sus días: el cruce es por uid', () => {
+    const porCustodio: EstadisticaCustodio[] = [
+      { uid: 'a', nombre: 'Jesús Pérez', viajes: 1, fotos: 0, audios: 0 },
+      { uid: 'z', nombre: 'Jesús Pérez', viajes: 1, fotos: 0, audios: 0 },
+    ];
+    const porViaje: FilaViaje[] = [
+      viaje({
+        id: 'h1',
+        custodios: [{ uid: 'a', nombre: 'Jesús Pérez' }],
+        fechaLocal: '2026-09-01',
+      }),
+      viaje({
+        id: 'h2',
+        custodios: [{ uid: 'z', nombre: 'Jesús Pérez' }],
+        fechaLocal: '2026-09-02',
+      }),
+    ];
+    const filas = lineas(actividadPorUnidadACsv(porCustodio, porViaje, rango)).slice(1);
+    // Cada homónimo tiene UN día activo (el suyo), no los dos del otro.
+    expect(filas[0]).toContain('Jesús Pérez,1,3,2026-09-01,2026-09-01');
+    expect(filas[1]).toContain('Jesús Pérez,1,3,2026-09-02,2026-09-02');
   });
 });
 

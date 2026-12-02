@@ -245,7 +245,7 @@ describe('obtenerMetricasFirestore (lectura acotada + agregación en cliente)', 
       {
         id: 'v1',
         placas: 'ABC-123',
-        custodios: ['Custodio c1'],
+        custodios: [{ uid: 'c1', nombre: 'Custodio c1' }],
         fechaLocal: '2026-09-10',
         fotos: 2,
         audios: 1,
@@ -437,6 +437,7 @@ describe('obtenerMetricasFirestore (métricas preagregadas, P2)', () => {
         snap([
           medio({
             tipo: 'FOTO',
+            fechaLocal: '2026-09-02',
             sizeBytes: 1024,
             createdAtDevice: { toDate: () => new Date('2026-09-02T15:30:00Z') },
           }),
@@ -459,6 +460,51 @@ describe('obtenerMetricasFirestore (métricas preagregadas, P2)', () => {
       fotos: 2,
       audios: 0,
     });
+  });
+
+  it('un día cerrado sin agregado se llena desde la lectura directa, no desaparece', async () => {
+    // Periodo cerrado (hoy real queda fuera). El agregado cubre solo el 09-10; el
+    // reporte del 09-11 debe salir de la lectura directa que ya alimenta porViaje.
+    encolar(
+      [
+        reporte({
+          __id: 'r1',
+          custodioUid: 'c1',
+          placas: 'ABC-123',
+          fechaLocal: '2026-09-10',
+          resumenMedios: { fotos: 2, audios: 0 },
+        }),
+        reporte({
+          __id: 'r2',
+          custodioUid: 'c2',
+          placas: 'XYZ-789',
+          fechaLocal: '2026-09-11',
+          resumenMedios: { fotos: 1, audios: 0 },
+        }),
+      ],
+      [],
+      [
+        agregadoDiario('2026-09-10', {
+          porCustodio: { c1: { reportes: 1, fotos: 2, audios: 0 } },
+          porUnidad: { 'ABC-123': { reportes: 1 } },
+        }),
+      ],
+    );
+
+    const m = await obtenerMetricasFirestore(periodo);
+
+    expect(m.porCustodio.map((c) => c.uid).sort()).toEqual(['c1', 'c2']);
+    expect(m.porCustodio.find((c) => c.uid === 'c2')).toEqual({
+      uid: 'c2',
+      nombre: 'Custodio c2',
+      viajes: 1,
+      fotos: 1,
+      audios: 0,
+    });
+    expect(m.porUnidad).toEqual([
+      { placas: 'ABC-123', viajes: 1 },
+      { placas: 'XYZ-789', viajes: 1 },
+    ]);
   });
 });
 
@@ -497,7 +543,7 @@ describe('obtenerEstadisticasDeEnviosFirestore (tab Envíos, lectura ligera)', (
     );
 
     const resultado = await obtenerEstadisticasDeEnviosFirestore({
-      desde: '2026-09-01',
+      desde: '2026-09-09',
       hasta: '2026-09-10',
     });
     vi.useRealTimers();
@@ -558,6 +604,71 @@ describe('obtenerEstadisticasDeEnviosFirestore (tab Envíos, lectura ligera)', (
     expect(getDocsMock).toHaveBeenCalledTimes(1);
     expect(resultado.envios).toEqual([
       { shipmentId: 'S-300', seguimientos: 1, validaciones: 2, unidades: [] },
+    ]);
+  });
+
+  it('un día cerrado sin agregado se lee directo y suma sus envíos', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(instanteHoy);
+
+    // Lectura 1: agregados hasta ayer, pero solo el 09-08 tiene documento.
+    getDocsMock.mockResolvedValueOnce(
+      snap([{ fecha: '2026-09-08', porEnvio: { 'S-100': { reportes: 1, validaciones: 2 } } }]),
+    );
+    // Lectura 2: reportes del tramo faltante. El del 09-08 se descarta (su día ya tiene
+    // agregado); el del 09-09 sí cuenta.
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        reporte({
+          fechaLocal: '2026-09-09',
+          shipmentId: 'S-100',
+          resumenMedios: { fotos: 1, audios: 0 },
+        }),
+        reporte({
+          fechaLocal: '2026-09-08',
+          shipmentId: 'S-999',
+          resumenMedios: { fotos: 5, audios: 0 },
+        }),
+      ]),
+    );
+    // Lectura 3: reportes de hoy (vacío).
+    getDocsMock.mockResolvedValueOnce(snap([]));
+
+    const resultado = await obtenerEstadisticasDeEnviosFirestore({
+      desde: '2026-09-01',
+      hasta: '2026-09-10',
+    });
+    vi.useRealTimers();
+
+    expect(resultado.envios).toEqual([
+      { shipmentId: 'S-100', seguimientos: 2, validaciones: 3, unidades: [] },
+    ]);
+  });
+
+  it('sin ningún agregado en el rango cerrado, los días cerrados se leen directo', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(instanteHoy);
+
+    getDocsMock.mockResolvedValueOnce(snap([]));
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        reporte({
+          fechaLocal: '2026-09-05',
+          shipmentId: 'S-200',
+          resumenMedios: { fotos: 1, audios: 1 },
+        }),
+      ]),
+    );
+    getDocsMock.mockResolvedValueOnce(snap([]));
+
+    const resultado = await obtenerEstadisticasDeEnviosFirestore({
+      desde: '2026-09-01',
+      hasta: '2026-09-10',
+    });
+    vi.useRealTimers();
+
+    expect(resultado.envios).toEqual([
+      { shipmentId: 'S-200', seguimientos: 1, validaciones: 2, unidades: [] },
     ]);
   });
 });

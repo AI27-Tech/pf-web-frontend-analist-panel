@@ -102,8 +102,11 @@ export function EnvioDetalle({ shipmentId }: EnvioDetalleProps) {
           onCerrar={() => setEditando(false)}
           onGuardado={() => {
             setEditando(false);
-            // La vista del envío (y el dropdown del reporte) releen la cabecera.
+            // La vista del envío, la lista/dropdown de envíos y el propio modal de edición
+            // releen: si no, la tab y el selector conservan los datos viejos hasta 5 min.
             void queryClient.invalidateQueries({ queryKey: ['envio', shipmentId] });
+            void queryClient.invalidateQueries({ queryKey: ['envios'] });
+            void queryClient.invalidateQueries({ queryKey: ['envio-edicion', shipmentId] });
           }}
         />
       )}

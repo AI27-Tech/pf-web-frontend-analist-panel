@@ -31,6 +31,9 @@ jobs:
           # del repo como archivo de auth de confianza y vuelva a expandir el token.
           PNPM_CONFIG_NPMRC_AUTH_FILE: .npmrc
 
+      - name: Test
+        run: pnpm test
+
       - name: Build
         run: pnpm run build
 

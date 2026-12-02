@@ -9,8 +9,8 @@ import { urlMiniatura } from '@/lib/datos/medios';
  * Reproduce la maqueta forense: hora de captura arriba a la izquierda, sello de estado
  * arriba a la derecha, la imagen, y debajo el nombre del archivo con la unidad y el peso.
  *
- * Provisional: la imagen y el sello de estado salen de `provisional.ts` (ver ese
- * archivo). Todo lo demás —hora, nombre, unidad, peso— es dato real del `Medio`.
+ * La miniatura se resuelve contra Storage; hora, nombre, unidad y peso son dato real
+ * del `Medio`.
  *
  * Es un `<button>`: abrir el visor es la acción de la celda, así queda accesible por
  * teclado y con clic-derecho sin trucos.

@@ -50,9 +50,9 @@ const columnas: Column<FilaViaje>[] = [
         <span className="text-text-muted text-xs">Sin unidad</span>
       ) : (
         <div className="flex flex-wrap gap-1">
-          {v.custodios.map((nombre) => (
-            <Badge key={nombre} variant="neutral" truncate="10rem">
-              {nombre}
+          {v.custodios.map((custodio) => (
+            <Badge key={custodio.uid} variant="neutral" truncate="10rem">
+              {custodio.nombre}
             </Badge>
           ))}
         </div>

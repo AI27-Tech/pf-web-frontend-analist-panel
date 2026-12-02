@@ -86,6 +86,18 @@ export function esRangoValido(desde: string, hasta: string): boolean {
   return desde <= hasta;
 }
 
+/** Todas las fechas `YYYY-MM-DD` del rango, ambos extremos incluidos, en orden ascendente.
+ *  Vacío si el rango es inválido. La aritmética es en UTC sobre fechas sin hora, donde no
+ *  hay horario de verano que la desvíe. */
+export function diasDelRango(rango: RangoFechas): string[] {
+  const dias: string[] = [];
+  const fin = Date.parse(`${rango.hasta}T00:00:00Z`);
+  for (let t = Date.parse(`${rango.desde}T00:00:00Z`); t <= fin; t += 86_400_000) {
+    dias.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return dias;
+}
+
 /**
  * Atajo que corresponde a un rango ya resuelto, o un rango explícito si `desde`/`hasta`
  * no coinciden con ningún atajo calculado para "ahora". Es el estado inicial de los
@@ -117,16 +129,18 @@ const MESES_ABREVIADOS = [
   'Dic',
 ];
 
+const FORMATO_FECHA_HORA_VIAJE = new Intl.DateTimeFormat('es-MX', {
+  timeZone: ZONA,
+  day: '2-digit',
+  month: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
 export function fechaHoraDeViaje(instante: Date): string {
-  const partes = new Intl.DateTimeFormat('es-MX', {
-    timeZone: ZONA,
-    day: '2-digit',
-    month: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(instante);
+  const partes = FORMATO_FECHA_HORA_VIAJE.formatToParts(instante);
 
   const obtener = (tipo: Intl.DateTimeFormatPartTypes): string =>
     partes.find((parte) => parte.type === tipo)?.value ?? '';

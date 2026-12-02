@@ -79,7 +79,7 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
     [datos, filtro],
   );
   const viajesFiltrados = useMemo(
-    () => (datos ? filtrarViajes(datos.porViaje, filtro, datos.porCustodio) : []),
+    () => (datos ? filtrarViajes(datos.porViaje, filtro) : []),
     [datos, filtro],
   );
 

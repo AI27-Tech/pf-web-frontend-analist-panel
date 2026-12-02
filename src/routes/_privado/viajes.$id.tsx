@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/_privado/viajes/$id')({
 
 function Pantalla_Expediente() {
   const { id } = Route.useParams();
+  const queryClient = useQueryClient();
   const [perfil, setPerfil] = useState<PerfilPanel | null>(null);
   const [agregando, setAgregando] = useState(false);
 
@@ -89,7 +90,14 @@ function Pantalla_Expediente() {
             fechaLocal: viaje.fechaLocal,
           }}
           onCerrar={() => setAgregando(false)}
-          onGuardado={() => setAgregando(false)}
+          onGuardado={() => {
+            setAgregando(false);
+            // El vínculo del reporte cambió: los conteos por envío del tablero y de la
+            // tab Envíos deben releer, no quedar con la asignación anterior.
+            void queryClient.invalidateQueries({ queryKey: ['envio'] });
+            void queryClient.invalidateQueries({ queryKey: ['metricas'] });
+            void queryClient.invalidateQueries({ queryKey: ['estadisticas-envios'] });
+          }}
         />
       )}
     </>
