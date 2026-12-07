@@ -38,8 +38,8 @@ function Pantalla_Envios() {
   });
 
   const consultaEnvios = useQuery({
-    queryKey: ['envios'],
-    queryFn: () => listarEnvios(),
+    queryKey: ['envios', rango.desde, rango.hasta],
+    queryFn: () => listarEnvios(rango),
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -51,7 +51,10 @@ function Pantalla_Envios() {
         ? 'error'
         : 'listo';
 
-  const estadisticas = consultaEstadisticas.data?.envios ?? [];
+  const estadisticas = useMemo(
+    () => consultaEstadisticas.data?.envios ?? [],
+    [consultaEstadisticas.data],
+  );
 
   const filas = useMemo(() => {
     if (!consultaEnvios.data) return [];

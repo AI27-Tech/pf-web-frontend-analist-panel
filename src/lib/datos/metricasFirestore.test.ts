@@ -34,6 +34,7 @@ vi.mock('./custodios', () => ({
 import {
   obtenerMetricasFirestore,
   obtenerEstadisticasDeEnviosFirestore,
+  obtenerDetalleViajesFirestore,
 } from './metricasFirestore';
 
 const periodo = { desde: '2026-09-01', hasta: '2026-09-30' };
@@ -504,6 +505,149 @@ describe('obtenerMetricasFirestore (métricas preagregadas, P2)', () => {
     expect(m.porUnidad).toEqual([
       { placas: 'ABC-123', viajes: 1 },
       { placas: 'XYZ-789', viajes: 1 },
+    ]);
+  });
+});
+
+describe('obtenerMetricasFirestore sin detalle por viaje', () => {
+  function diario(fecha: string, extra: Record<string, unknown> = {}) {
+    return {
+      fecha,
+      clienteId: 'Colgate',
+      totales: { bytes: 0 },
+      porCustodio: {},
+      porUnidad: {},
+      porEnvio: {},
+      descartesPorMotivo: {},
+      capturasPorHora: {},
+      ...extra,
+    };
+  }
+
+  it('con agregados completos no lee los reportes del periodo', async () => {
+    const rangoUnDia = { desde: '2026-09-01', hasta: '2026-09-01' };
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        diario('2026-09-01', {
+          porCustodio: { c1: { reportes: 2, fotos: 3, audios: 1 } },
+          porUnidad: { 'ABC-123': { reportes: 2 } },
+          porEnvio: {
+            'S-1': { reportes: 2, validaciones: 3 },
+            SIN_ENVIO: { reportes: 1, validaciones: 1 },
+          },
+        }),
+      ]),
+    );
+    encolarConteos({ viajesA: 2, incidenciasA: 1, fotosA: 3 });
+
+    const m = await obtenerMetricasFirestore(rangoUnDia, { conDetalleViajes: false });
+
+    expect(getDocsMock).toHaveBeenCalledTimes(1);
+    expect(m.porViaje).toEqual([]);
+    expect(m.porCustodio).toEqual([
+      { uid: 'c1', nombre: 'Custodio c1', viajes: 2, fotos: 3, audios: 1 },
+    ]);
+    expect(m.porUnidad).toEqual([{ placas: 'ABC-123', viajes: 2 }]);
+    expect(m.porEnvio).toEqual([
+      { shipmentId: 'S-1', seguimientos: 2, validaciones: 3, unidades: [] },
+      { shipmentId: 'Sin envío', seguimientos: 1, validaciones: 1, unidades: [] },
+    ]);
+    expect(m.cobertura).toEqual({ reportesRecortados: false, mediosRecortados: false });
+  });
+
+  it('lee directo sólo el día actual cuando el rango lo incluye', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-02T18:00:00Z')); // hoy en México: 2026-09-02
+    getDocsMock
+      .mockResolvedValueOnce(
+        snap([
+          diario('2026-09-01', {
+            porCustodio: { 'c-viejo': { reportes: 1, fotos: 1, audios: 0 } },
+          }),
+        ]),
+      )
+      .mockResolvedValueOnce(
+        snap([
+          reporte({
+            __id: 'hoy',
+            custodioUid: 'c-hoy',
+            fechaLocal: '2026-09-02',
+            resumenMedios: { fotos: 2, audios: 0 },
+          }),
+        ]),
+      )
+      .mockResolvedValueOnce(
+        snap([
+          medio({
+            fechaLocal: '2026-09-02',
+            sizeBytes: 1024,
+            createdAtDevice: { toDate: () => new Date('2026-09-02T15:30:00Z') },
+          }),
+        ]),
+      );
+
+    const m = await obtenerMetricasFirestore(
+      { desde: '2026-09-01', hasta: '2026-09-02' },
+      { conDetalleViajes: false },
+    );
+    vi.useRealTimers();
+
+    expect(getDocsMock).toHaveBeenCalledTimes(3);
+    expect(m.porViaje).toEqual([]);
+    expect(m.porCustodio.map((c) => c.uid).sort()).toEqual(['c-hoy', 'c-viejo']);
+  });
+
+  it('sin agregados conserva la lectura directa de respaldo', async () => {
+    getDocsMock.mockResolvedValueOnce(snap([])).mockResolvedValueOnce(
+      snap([
+        reporte({
+          __id: 'r1',
+          custodioUid: 'c1',
+          placas: 'ABC-123',
+          resumenMedios: { fotos: 2, audios: 0 },
+        }),
+      ]),
+    );
+
+    const m = await obtenerMetricasFirestore(periodo, {
+      conDetalleViajes: false,
+      conMedios: false,
+    });
+
+    expect(getDocsMock).toHaveBeenCalledTimes(2);
+    expect(m.porViaje).toEqual([]);
+    expect(m.porCustodio).toEqual([
+      { uid: 'c1', nombre: 'Custodio c1', viajes: 1, fotos: 2, audios: 0 },
+    ]);
+  });
+
+  it('obtiene el registro por viaje sólo cuando se pide', async () => {
+    getDocsMock.mockResolvedValueOnce(
+      snap([
+        reporte({
+          __id: 'r1',
+          custodioUid: 'c1',
+          placas: 'ABC-123',
+          resumenMedios: { fotos: 2, audios: 1 },
+        }),
+      ]),
+    );
+
+    const filas = await obtenerDetalleViajesFirestore(periodo);
+
+    expect(getDocsMock).toHaveBeenCalledTimes(1);
+    expect(filas).toEqual([
+      {
+        id: 'r1',
+        placas: 'ABC-123',
+        custodios: [{ uid: 'c1', nombre: 'Custodio c1' }],
+        fechaLocal: '2026-09-10',
+        fotos: 2,
+        audios: 1,
+        ciclo: 'CERRADO',
+        hayNovedad: false,
+        shipmentId: null,
+      },
     ]);
   });
 });

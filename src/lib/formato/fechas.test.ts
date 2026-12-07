@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fechaLocalDe, rangoDeAtajo } from './fechas';
+import { fechaLocalDe, finDelDiaMx, inicioDelDiaMx, rangoDeAtajo } from './fechas';
 
 describe('fechaLocalDe', () => {
   it('formatea como YYYY-MM-DD', () => {
@@ -46,5 +46,12 @@ describe('rangoDeAtajo', () => {
       desde: '2026-10-01',
       hasta: '2026-10-01',
     });
+  });
+});
+
+describe('límites del día en México', () => {
+  it('convierte el inicio y el fin del día local a UTC', () => {
+    expect(inicioDelDiaMx('2026-09-21').toISOString()).toBe('2026-09-21T06:00:00.000Z');
+    expect(finDelDiaMx('2026-09-21').toISOString()).toBe('2026-09-22T05:59:59.999Z');
   });
 });

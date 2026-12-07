@@ -12,9 +12,9 @@ import {
 
 import { PanelGrafica } from './PanelGrafica';
 import { COLORES, ESTILO_TOOLTIP } from './tema';
-import type { FilaViaje } from '@/lib/datos/tipos';
+import type { EstadisticaEnvio } from '@/lib/datos/tipos';
 
-import { SIN_ENVIO, estadisticasDeEnvios } from '../agregadosEnvios';
+import { SIN_ENVIO } from '../agregadosEnvios';
 
 /**
  * Gráfica «Envíos del periodo»: seguimientos y validaciones por Shipment ID, en barras
@@ -48,7 +48,7 @@ function GraficaVacia({ mensaje }: { mensaje: string }) {
 }
 
 export interface GraficaEnviosProps {
-  porViaje: FilaViaje[];
+  envios: EstadisticaEnvio[];
   /** Shipment ID del envío abierto en la URL, o `null`. */
   seleccion: string | null;
   /** Clic en una barra: abre el envío; clic de nuevo lo cierra; «Sin envío» limpia. */
@@ -60,8 +60,8 @@ export interface GraficaEnviosProps {
  * validaciones. Un clic abre el envío por Shipment ID; otro clic en la misma barra lo
  * cierra; «Sin envío» agrupa los reportes sin vínculo y su clic limpia la selección.
  */
-export function GraficaEnvios({ porViaje, seleccion, onSeleccionar }: GraficaEnviosProps) {
-  const top = estadisticasDeEnvios(porViaje).slice(0, TOP);
+export function GraficaEnvios({ envios, seleccion, onSeleccionar }: GraficaEnviosProps) {
+  const top = envios.slice(0, TOP);
   const haySeleccion = seleccion !== null;
 
   function alternar(shipmentId: string): void {

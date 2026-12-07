@@ -255,6 +255,26 @@ function graficas(periodo: RangoFechas): GraficasReporte {
   };
 }
 
+function porEnvio(periodo: RangoFechas): EstadisticaEnvio[] {
+  const porShipment = new Map<string, EstadisticaEnvio>();
+  for (const viaje of porViaje(periodo)) {
+    if (viaje.ciclo === 'DESCARTADO') continue;
+    const shipmentId = viaje.shipmentId || 'Sin envío';
+    const entrada = porShipment.get(shipmentId) ?? {
+      shipmentId,
+      seguimientos: 0,
+      validaciones: 0,
+      unidades: [],
+    };
+    entrada.seguimientos += 1;
+    entrada.validaciones += viaje.fotos + viaje.audios;
+    porShipment.set(shipmentId, entrada);
+  }
+  return [...porShipment.values()].sort(
+    (a, b) => b.validaciones - a.validaciones || b.seguimientos - a.seguimientos,
+  );
+}
+
 export function obtenerMetricasMock(periodo: RangoFechas): Promise<Metricas> {
   return Promise.resolve({
     folio: folioDePeriodo(periodo),
@@ -264,6 +284,7 @@ export function obtenerMetricasMock(periodo: RangoFechas): Promise<Metricas> {
     graficas: graficas(periodo),
     porCustodio: porCustodio(periodo),
     porViaje: porViaje(periodo),
+    porEnvio: porEnvio(periodo),
     porUnidad: porUnidad(periodo),
   });
 }

@@ -10,13 +10,18 @@ import {
 } from '@/lib/formato/fechas';
 import type { FiltrosViaje } from '@/lib/datos/tipos';
 
+export interface OpcionUnidad {
+  uid: string;
+  nombre: string;
+}
+
 export interface ViajesFiltersProps {
   filtros: FiltrosViaje;
   onFiltrosChange: (filtros: FiltrosViaje) => void;
   /** Números económicos del periodo, para el selector buscable. */
   placas: string[];
-  /** Nombres de unidad del periodo, para el selector buscable. */
-  unidades: string[];
+  /** Unidades del periodo, con uid para filtrar y nombre para mostrar. */
+  unidades: OpcionUnidad[];
 }
 
 // «Este mes» es el periodo por defecto: se representa con valor vacío para que FilterBar no lo
@@ -87,19 +92,22 @@ export function ViajesFilters({ filtros, onFiltrosChange, placas, unidades }: Vi
   }
 
   // Cambiar un selector reemplaza su criterio; elegir la opción vacía lo quita.
-  function manejarCambioCriterio(clave: 'placas' | 'custodioName', valor: string) {
+  function manejarCambioCriterio(clave: 'placas' | 'custodioUid', valor: string) {
     const resto = omitirClave(filtros, clave);
     onFiltrosChange({ ...resto, ...(valor ? { [clave]: valor } : {}), page: 1 });
   }
 
   // Las opciones salen del periodo. Si el criterio vigente no está entre ellas (por ejemplo,
   // tras cambiar de periodo), se agrega para que el selector no pierda su valor.
-  function opcionesConVigente(lista: string[], vigente: string | undefined) {
-    const nombres = vigente && !lista.includes(vigente) ? [...lista, vigente] : lista;
-    return [
-      { value: '', label: 'Todos' },
-      ...nombres.map((nombre) => ({ value: nombre, label: nombre })),
-    ];
+  function opcionesConVigente(
+    lista: { value: string; label: string }[],
+    vigente: string | undefined,
+  ) {
+    const opciones =
+      vigente && !lista.some((opcion) => opcion.value === vigente)
+        ? [...lista, { value: vigente, label: vigente }]
+        : lista;
+    return [{ value: '', label: 'Todos' }, ...opciones];
   }
 
   function limpiarTodo() {
@@ -119,22 +127,28 @@ export function ViajesFilters({ filtros, onFiltrosChange, placas, unidades }: Vi
       placeholder: 'Todos',
       variant: 'searchable',
       searchPlaceholder: 'Buscar número económico...',
-      options: opcionesConVigente(placas, filtros.placas),
+      options: opcionesConVigente(
+        placas.map((placa) => ({ value: placa, label: placa })),
+        filtros.placas,
+      ),
     },
     {
-      key: 'custodioName',
+      key: 'custodioUid',
       label: 'Unidad',
       placeholder: 'Todos',
       variant: 'searchable',
       searchPlaceholder: 'Buscar unidad...',
-      options: opcionesConVigente(unidades, filtros.custodioName),
+      options: opcionesConVigente(
+        unidades.map((unidad) => ({ value: unidad.uid, label: unidad.nombre })),
+        filtros.custodioUid,
+      ),
     },
   ];
 
   function manejarCambioFiltro(clave: string, valor: string) {
     if (clave === 'periodo') {
       manejarCambioPeriodo(valor);
-    } else if (clave === 'placas' || clave === 'custodioName') {
+    } else if (clave === 'placas' || clave === 'custodioUid') {
       manejarCambioCriterio(clave, valor);
     }
   }
@@ -146,7 +160,7 @@ export function ViajesFilters({ filtros, onFiltrosChange, placas, unidades }: Vi
         filterValues={{
           periodo: periodo.atajo === 'mes' ? '' : periodo.atajo,
           placas: filtros.placas ?? '',
-          custodioName: filtros.custodioName ?? '',
+          custodioUid: filtros.custodioUid ?? '',
         }}
         onFilterChange={manejarCambioFiltro}
         onClear={limpiarTodo}
