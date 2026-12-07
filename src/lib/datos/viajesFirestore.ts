@@ -207,7 +207,7 @@ export async function listarViajesPaginaFirestore(
     ...restriccionesViajes(clienteId, rango, filtros),
     orderBy('fechaLocal', 'desc'),
     orderBy('createdAtServer', 'desc'),
-    orderBy(documentId(), 'asc'),
+    orderBy(documentId(), 'desc'),
     limit(tamano),
   ];
 

@@ -34,7 +34,7 @@ describe('queryViajes (orden)', () => {
       viaje('a', '2026-09-10', '2026-09-10T14:00:00Z'),
     ];
 
-    expect(ids(queryViajes(lista, filtros).viajes)).toEqual(['a', 'b']);
+    expect(ids(queryViajes(lista, filtros).viajes)).toEqual(['b', 'a']);
   });
 
   it('el orden se conserva al filtrar', () => {

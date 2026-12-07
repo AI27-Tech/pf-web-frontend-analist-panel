@@ -2,6 +2,24 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:07 15:38
+
+**Resumen:** Se corrigió el orden de la paginación de Seguimientos. Los índices compuestos terminan en `__name__ DESC`, pero la consulta pedía el desempate por id ascendente; Firestore rechazaba la consulta por falta de índice.
+
+**Cambios:**
+
+- `viajesFirestore.ts`: el orden de la página usa `documentId()` descendente para coincidir con los índices desplegados.
+- `viajesQuery.ts`: el desempate por id del mock y del camino en memoria también pasa a descendente, para que el orden no cambie según la fuente.
+- `viajesQuery.test.ts`: se ajustó el desempate esperado.
+- **Verificación:** la página y el conteo con filtros de placa y unidad se ejecutaron contra Firestore de producción sin error.
+
+**Archivos modificados:**
+
+- `src/lib/datos/viajesFirestore.ts`
+- `src/lib/datos/viajesQuery.ts`
+- `src/lib/datos/viajesQuery.test.ts`
+- `CHANGELOG.md`
+
 ## 2026:12:07 15:19
 
 **Resumen:** Seguimientos deja de descargar la ventana completa para paginar en memoria. Ahora consulta una página con filtros exactos y un total en el servidor; los selectores conservan las opciones de todo el periodo mediante `metricas_diarias`.
