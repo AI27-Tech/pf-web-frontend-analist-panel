@@ -2,6 +2,28 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:07 15:19
+
+**Resumen:** Seguimientos deja de descargar la ventana completa para paginar en memoria. Ahora consulta una página con filtros exactos y un total en el servidor; los selectores conservan las opciones de todo el periodo mediante `metricas_diarias`.
+
+**Cambios:**
+
+- `viajesFirestore.ts`: nuevas `contarViajesFirestore`, `listarViajesPaginaFirestore` y `listarOpcionesFiltrosViajes`. La página usa filtros exactos por `placas`/`custodioUid`, orden por `fechaLocal`, `createdAtServer` e id, y cursores para avanzar sin releer. Los saltos sin cursor reconstruyen las páginas intermedias porque el SDK web no expone `offset`.
+- `viajes.ts`: wrappers con la misma forma para los tres caminos (Firestore y mock).
+- `viajes.index.tsx`: tres consultas independientes para opciones, total y página. Los cursores se reinician al cambiar periodo, filtros o tamaño de página.
+- `ViajesFilters.tsx`: el filtro de unidad usa `custodioUid` internamente y muestra el nombre; el de número económico conserva el valor exacto. Los selectores se alimentan con las opciones globales del periodo.
+- `viajesFirestore.test.ts`: pruebas de conteo con filtros, cursor entre páginas y opciones desde agregados.
+- **Verificación:** 328 pruebas en 37 archivos y typecheck en verde. Los índices de `reportes` para estas consultas se abrieron en `pf-infra-firebase` PR #35; su despliegue queda pendiente.
+
+**Archivos modificados:**
+
+- `src/lib/datos/viajesFirestore.ts`
+- `src/lib/datos/viajes.ts`
+- `src/lib/datos/viajesFirestore.test.ts`
+- `src/features/viajes/ViajesFilters.tsx`
+- `src/routes/_privado/viajes.index.tsx`
+- `CHANGELOG.md`
+
 ## 2026:12:07 14:17
 
 **Resumen:** Se redujeron las lecturas de Firestore del panel sin cambiar los datos que muestran las pantallas: Sistema y Reporte separan el detalle por viaje, la galería arranca con una página, las placas y los envíos se cargan bajo demanda, y la tab Envíos consulta sólo su periodo.
