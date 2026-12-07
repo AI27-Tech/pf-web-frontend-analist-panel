@@ -70,6 +70,11 @@ export function GaleriaSection() {
   // Estados para filtros de fecha
   const [rangoDesde, setRangoDesde] = useState<string>('');
   const [rangoHasta, setRangoHasta] = useState<string>('');
+  // Las placas alimentan selectores: se piden al interactuar con los filtros, no al abrir.
+  const [cargarPlacas, setCargarPlacas] = useState(false);
+  // La primera página se lee de Firestore; las acciones que necesitan el corpus completo
+  // (filtros de cliente, visor, páginas posteriores) activan la lectura acotada de siempre.
+  const [leerTodo, setLeerTodo] = useState(false);
 
   // Cargar URLs de miniaturas reales en paralelo (solo para FOTOs)
   // REFACTOR: Ya no es necesario este useEffect global. Cada Miniatura que se renderiza
@@ -92,6 +97,7 @@ export function GaleriaSection() {
   const consultaPlacas = useQuery({
     queryKey: ['galeria-placas', rango.desde, rango.hasta],
     queryFn: () => listarPlacas(rango),
+    enabled: cargarPlacas,
     placeholderData: keepPreviousData,
   });
   const placasDeViajes = consultaPlacas.data ?? [];
@@ -112,12 +118,26 @@ export function GaleriaSection() {
   const busquedaEnCliente =
     placaDelSelector === null && placaDeLaBusqueda !== null ? '' : searchValue;
 
+  const hayFiltrosCliente = Boolean(
+    (filterValues.tipo && filterValues.tipo !== 'TODO') ||
+    (filterValues.custodio && filterValues.custodio !== 'TODO') ||
+    busquedaEnCliente.trim().length > 0,
+  );
+  const leerCompleto = leerTodo || page > 1 || pageSize !== INITIAL_PAGE_SIZE || hayFiltrosCliente;
+
   const consultaMedios = useQuery({
-    queryKey: ['galeria-medios', rango.desde, rango.hasta, placaServidor],
+    queryKey: [
+      'galeria-medios',
+      rango.desde,
+      rango.hasta,
+      placaServidor,
+      leerCompleto ? 'completo' : pageSize,
+    ],
     queryFn: () =>
       listarMedios({
         ...rango,
         ...(placaServidor !== null ? { placas: placaServidor } : {}),
+        ...(leerCompleto ? {} : { limite: pageSize }),
       }).catch((error: unknown) => {
         // La pantalla sólo dice «no se pudo cargar»; el motivo (p. ej. un índice faltante
         // de Firestore, con su enlace de creación) queda en la consola.
@@ -239,6 +259,9 @@ export function GaleriaSection() {
   // Calcular paginación para grid
   const inicioGrid = (page - 1) * pageSize;
   const mediosPaginados = mediosFiltrados.slice(inicioGrid, inicioGrid + pageSize);
+  const totalPaginacion = leerCompleto
+    ? mediosFiltrados.length
+    : mediosFiltrados.length + (consultaMedios.data?.recortado ? 1 : 0);
 
   const handleFilterChange = (key: string, value: string) => {
     if (key === 'periodo') {
@@ -247,7 +270,9 @@ export function GaleriaSection() {
         setRangoDesde('');
         setRangoHasta('');
       }
+      setLeerTodo(false);
     }
+    if (key === 'placa') setLeerTodo(false);
     setFilterValues((prev) => ({ ...prev, [key]: value }));
     setPage(1); // Reiniciar a página 1
   };
@@ -257,6 +282,7 @@ export function GaleriaSection() {
     setSearchValue('');
     setRangoDesde('');
     setRangoHasta('');
+    setLeerTodo(false);
     setPage(1);
   };
 
@@ -272,59 +298,64 @@ export function GaleriaSection() {
 
   return (
     <Stack gap={4}>
-      {/* Barra de filtros */}
-      <Stack gap={3}>
-        <FilterBar
-          filters={filters}
-          filterValues={filterValues}
-          onFilterChange={handleFilterChange}
-          onClear={handleClearFilters}
-          showClear={Object.keys(filterValues).length > 0 || searchValue.length > 0}
-          searchValue={searchValue}
-          onSearchChange={(valor) => {
-            setSearchValue(valor);
-            // La búsqueda acota resultados: sin reiniciar la página, una página alta
-            // quedaría vacía aunque haya coincidencias en la primera.
-            setPage(1);
-          }}
-          searchPlaceholder="Buscar en etiqueta, comentario, número económico o unidad..."
-          showFilterCount={true}
-          showActiveFilterChips={true}
-          enableViewToggle={true}
-          viewMode={viewMode}
-          onViewModeChange={handleViewModeChange}
-          collapsibleOnMobile
-        />
+      {/* Barra de filtros: las placas se cargan al primer foco o toque. */}
+      <div
+        onFocusCapture={() => setCargarPlacas(true)}
+        onPointerDownCapture={() => setCargarPlacas(true)}
+      >
+        <Stack gap={3}>
+          <FilterBar
+            filters={filters}
+            filterValues={filterValues}
+            onFilterChange={handleFilterChange}
+            onClear={handleClearFilters}
+            showClear={Object.keys(filterValues).length > 0 || searchValue.length > 0}
+            searchValue={searchValue}
+            onSearchChange={(valor) => {
+              setSearchValue(valor);
+              // La búsqueda acota resultados: sin reiniciar la página, una página alta
+              // quedaría vacía aunque haya coincidencias en la primera.
+              setPage(1);
+            }}
+            searchPlaceholder="Buscar en etiqueta, comentario, número económico o unidad..."
+            showFilterCount={true}
+            showActiveFilterChips={true}
+            enableViewToggle={true}
+            viewMode={viewMode}
+            onViewModeChange={handleViewModeChange}
+            collapsibleOnMobile
+          />
 
-        {/* Controles de rango personalizado (solo cuando se selecciona "rango") */}
-        {muestraRangoPersonalizado && (
-          <Grid gap={4} minItemWidth="14rem" className="items-end">
-            <FormField label="Desde">
-              <DateInput
-                value={rangoDesde}
-                onChange={(valor) => {
-                  setRangoDesde(valor);
-                  setPage(1);
-                }}
-              />
-            </FormField>
-            <FormField label="Hasta">
-              <DateInput
-                value={rangoHasta}
-                onChange={(valor) => {
-                  setRangoHasta(valor);
-                  setPage(1);
-                }}
-              />
-            </FormField>
-            {rangoDesde && rangoHasta && (
-              <p className="text-text-muted text-sm">
-                Mostrando: {rangoDesde} a {rangoHasta}
-              </p>
-            )}
-          </Grid>
-        )}
-      </Stack>
+          {/* Controles de rango personalizado (solo cuando se selecciona "rango") */}
+          {muestraRangoPersonalizado && (
+            <Grid gap={4} minItemWidth="14rem" className="items-end">
+              <FormField label="Desde">
+                <DateInput
+                  value={rangoDesde}
+                  onChange={(valor) => {
+                    setRangoDesde(valor);
+                    setPage(1);
+                  }}
+                />
+              </FormField>
+              <FormField label="Hasta">
+                <DateInput
+                  value={rangoHasta}
+                  onChange={(valor) => {
+                    setRangoHasta(valor);
+                    setPage(1);
+                  }}
+                />
+              </FormField>
+              {rangoDesde && rangoHasta && (
+                <p className="text-text-muted text-sm">
+                  Mostrando: {rangoDesde} a {rangoHasta}
+                </p>
+              )}
+            </Grid>
+          )}
+        </Stack>
+      </div>
       {consultaMedios.data?.recortado && (
         <p className="text-text-muted text-sm" role="status">
           Se muestran los archivos más recientes. Utiliza el filtrado para visualizar archivos
@@ -355,7 +386,13 @@ export function GaleriaSection() {
           <ImageGrid
             items={mediosPaginados}
             renderItem={(medio) => (
-              <MiniaturaTarjeta medio={medio} onAbrir={() => setOpenMedioId(medio.id)} />
+              <MiniaturaTarjeta
+                medio={medio}
+                onAbrir={() => {
+                  setLeerTodo(true);
+                  setOpenMedioId(medio.id);
+                }}
+              />
             )}
             columns={6}
             gap="1rem"
@@ -419,6 +456,7 @@ export function GaleriaSection() {
             ]}
             density="compact"
             onRowClick={(row) => {
+              setLeerTodo(true);
               setOpenMedioId((row as Medio).id);
             }}
           />
@@ -431,7 +469,7 @@ export function GaleriaSection() {
           <Pagination
             page={page}
             pageSize={pageSize}
-            total={mediosFiltrados.length}
+            total={totalPaginacion}
             onPageChange={setPage}
             onPageSizeChange={(newPageSize) => {
               setPageSize(newPageSize);

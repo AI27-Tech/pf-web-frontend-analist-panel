@@ -17,6 +17,7 @@ import {
   runTransaction,
   serverTimestamp,
   startAfter,
+  Timestamp,
   where,
   type DocumentData,
   type QueryConstraint,
@@ -27,6 +28,7 @@ import { httpsCallable } from 'firebase/functions';
 import { firestore, funciones } from '@/lib/firebase/cliente';
 
 import { cargarPerfil, alcanceLectura } from './accesoPanel';
+import { finDelDiaMx, inicioDelDiaMx, type RangoFechas } from '@/lib/formato/fechas';
 import { aMedio } from './medios';
 import { esperarSesion } from './sesion';
 import type { Envio, Medio, ReporteVinculado, ResultadoCorreccion, VistaEnvio } from './tipos';
@@ -77,14 +79,27 @@ export async function obtenerEnvioFirestore(shipmentId: string): Promise<Envio |
 }
 
 /**
- * Envíos visibles para el rol, del más reciente al más antiguo. Alimenta el dropdown
- * «Envío» de la barra de filtros del reporte. Sin `orderBy` en servidor a propósito: la
- * consulta del Cliente (`clienteId` de igualdad) no debe depender de un índice compuesto
- * más; el orden se resuelve en memoria.
+ * Envíos visibles para el rol, del más reciente al más antiguo. Sin `rango` alimenta el
+ * dropdown «Envío» del reporte; con `rango` acota la lectura por `createdAtServer` para la
+ * tab Envíos. El orden se resuelve en memoria para no exigir un índice ordenado. La
+ * variante con rango del Cliente sí usa el compuesto `clienteId` + `createdAtServer`.
  */
-export async function listarEnviosFirestore(clienteId: string | null): Promise<Envio[]> {
-  const restricciones: QueryConstraint[] =
-    clienteId !== null ? [where('clienteId', '==', clienteId)] : [];
+export async function listarEnviosFirestore(
+  clienteId: string | null,
+  rango?: RangoFechas,
+): Promise<Envio[]> {
+  const restricciones: QueryConstraint[] = [];
+  if (clienteId !== null) restricciones.push(where('clienteId', '==', clienteId));
+  if (rango?.desde) {
+    restricciones.push(
+      where('createdAtServer', '>=', Timestamp.fromDate(inicioDelDiaMx(rango.desde))),
+    );
+  }
+  if (rango?.hasta) {
+    restricciones.push(
+      where('createdAtServer', '<=', Timestamp.fromDate(finDelDiaMx(rango.hasta))),
+    );
+  }
   const resultado = await getDocs(query(collection(firestore, 'envios'), ...restricciones));
   return resultado.docs
     .map((documento) => aEnvio(documento.id, documento.data()))

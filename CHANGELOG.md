@@ -2,6 +2,41 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:07 14:17
+
+**Resumen:** Se redujeron las lecturas de Firestore del panel sin cambiar los datos que muestran las pantallas: Sistema y Reporte separan el detalle por viaje, la galería arranca con una página, las placas y los envíos se cargan bajo demanda, y la tab Envíos consulta sólo su periodo.
+
+**Cambios:**
+
+- `metricas.ts` / `metricasFirestore.ts`: nueva opción `conDetalleViajes` y función `obtenerDetalleViajes`. Sistema usa `conDetalleViajes: false`: con `metricas_diarias` completo evita leer los reportes del periodo y sólo consulta directo los días faltantes o el día actual. Se agregó `porEnvio` al paquete de métricas para que la gráfica de envíos no dependa del registro por viaje.
+- `ReporteSection.tsx`: el resumen se carga sin `porViaje`; el detalle se pide al filtrar, exportar, abrir reportes o acercarse a Actividad/Registro. La gráfica de envíos usa el agregado `porEnvio`. Los envíos del selector se cargan al interactuar con los filtros.
+- `GraficasReporteSection.tsx` / `GraficasEnvio.tsx`: consumen `EstadisticaEnvio[]` en vez de derivar la gráfica desde todos los viajes.
+- `GaleriaSection.tsx`: primera carga con `limite` de una página; los filtros de cliente, la paginación y el visor activan la lectura acotada completa. Las placas se cargan al primer foco o toque en los filtros.
+- `envios.ts` / `enviosFirestore.ts`: `listarEnvios(rango)` acota por `createdAtServer` en la tab Envíos. Se agregaron `inicioDelDiaMx` y `finDelDiaMx` para respetar el día local de México.
+- `envios.index.tsx`: la consulta y su clave de caché incluyen el periodo.
+- `metricasMock.ts`: se agregó `porEnvio` al mock para conservar la gráfica en modo desarrollo.
+- **Verificación:** 325 pruebas en 37 archivos, typecheck, eslint (0 errores), prettier y build de producción limpios.
+
+**Archivos modificados:**
+
+- `src/features/galeria/GaleriaSection.tsx`
+- `src/features/galeria/GaleriaSection.test.tsx`
+- `src/features/reporte/GraficasReporteSection.tsx`
+- `src/features/reporte/ReporteSection.tsx`
+- `src/features/reporte/graficas/GraficasEnvio.tsx`
+- `src/features/sistema/SistemaSection.tsx`
+- `src/lib/datos/envios.ts`
+- `src/lib/datos/enviosFirestore.ts`
+- `src/lib/datos/enviosFirestore.test.ts`
+- `src/lib/datos/metricas.ts`
+- `src/lib/datos/metricasFirestore.ts`
+- `src/lib/datos/metricasFirestore.test.ts`
+- `src/lib/datos/metricasMock.ts`
+- `src/lib/formato/fechas.ts`
+- `src/lib/formato/fechas.test.ts`
+- `src/routes/_privado/envios.index.tsx`
+- `CHANGELOG.md`
+
 ## 2026:12:02 — Registro de envío: segundo número económico opcional
 
 **Resumen:** el formulario de Checklist admite un segundo número económico, opcional y solo como dato del registro (Producto, 2026-12-02). El primero sigue siendo el que importa: el relevo, la vinculación y la edición no cambian. Espejo del backend (`pf-infra-firebase`, `numeroEconomico2` en `validarAlta`/`registrarEnvio`).

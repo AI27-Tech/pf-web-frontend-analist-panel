@@ -20,6 +20,28 @@ export function fechaLocalDe(instante: Date): string {
   }).format(instante);
 }
 
+/** Instante UTC en que empieza el día local de México de `fecha` (`YYYY-MM-DD`). */
+function desfaseMxMinutos(fecha: string): number {
+  const referencia = new Date(`${fecha}T12:00:00Z`);
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: ZONA,
+    timeZoneName: 'longOffset',
+  }).formatToParts(referencia);
+  const texto = partes.find((parte) => parte.type === 'timeZoneName')?.value ?? '';
+  const coincidencia = /GMT([+-])(\d{2}):(\d{2})/.exec(texto);
+  if (!coincidencia) return -360;
+  const signo = coincidencia[1] === '+' ? 1 : -1;
+  return signo * (Number(coincidencia[2] ?? '0') * 60 + Number(coincidencia[3] ?? '0'));
+}
+
+export function inicioDelDiaMx(fecha: string): Date {
+  return new Date(Date.parse(`${fecha}T00:00:00Z`) - desfaseMxMinutos(fecha) * 60_000);
+}
+
+export function finDelDiaMx(fecha: string): Date {
+  return new Date(inicioDelDiaMx(fecha).getTime() + 86_400_000 - 1);
+}
+
 export type Atajo = 'hoy' | 'semana' | 'mes';
 
 export interface RangoFechas {

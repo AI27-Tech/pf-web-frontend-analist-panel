@@ -376,6 +376,54 @@ function gbAcumulados(medios: MedioLite[]): PuntoSerie[] {
   });
 }
 
+function ordenarEnvios(envios: EstadisticaEnvio[]): EstadisticaEnvio[] {
+  return envios.sort((a, b) => b.validaciones - a.validaciones || b.seguimientos - a.seguimientos);
+}
+
+function sumarEnvio(
+  porEnvio: Map<string, EstadisticaEnvio>,
+  shipmentId: string,
+  seguimientos: number,
+  validaciones: number,
+): void {
+  const actual = porEnvio.get(shipmentId) ?? {
+    shipmentId,
+    seguimientos: 0,
+    validaciones: 0,
+    unidades: [],
+  };
+  actual.seguimientos += seguimientos;
+  actual.validaciones += validaciones;
+  porEnvio.set(shipmentId, actual);
+}
+
+function porEnvioDeReportes(reportes: ReporteLite[]): EstadisticaEnvio[] {
+  const porEnvio = new Map<string, EstadisticaEnvio>();
+  for (const reporte of reportes) {
+    if (reporte.ciclo === 'DESCARTADO') continue;
+    sumarEnvio(porEnvio, reporte.shipmentId || 'Sin envío', 1, reporte.fotos + reporte.audios);
+  }
+  return ordenarEnvios([...porEnvio.values()]);
+}
+
+function porEnvioDeAgregados(
+  agregados: DocMetricaDiaria[],
+  reportesDirectos: ReporteLite[],
+): EstadisticaEnvio[] {
+  const porEnvio = new Map<string, EstadisticaEnvio>();
+  for (const agregado of agregados) {
+    for (const [clave, valor] of Object.entries(agregado.porEnvio)) {
+      const shipmentId = clave === 'SIN_ENVIO' || clave === 'Sin envío' ? 'Sin envío' : clave;
+      sumarEnvio(porEnvio, shipmentId, valor.reportes, valor.validaciones);
+    }
+  }
+  for (const reporte of reportesDirectos) {
+    if (reporte.ciclo === 'DESCARTADO') continue;
+    sumarEnvio(porEnvio, reporte.shipmentId || 'Sin envío', 1, reporte.fotos + reporte.audios);
+  }
+  return ordenarEnvios([...porEnvio.values()]);
+}
+
 function graficas(reportesA: ReporteLite[], mediosA: MedioLite[]): GraficasReporte {
   return {
     descartesPorMotivo: descartesPorMotivo(reportesA),
@@ -569,8 +617,9 @@ function gbAcumuladosDeAgregados(
 
 export async function obtenerMetricasFirestore(
   periodo: RangoFechas,
-  { conMedios = true }: OpcionesMetricas = {},
+  { conMedios = true, conDetalleViajes = true }: OpcionesMetricas = {},
 ): Promise<Metricas> {
+  if (!conDetalleViajes) return obtenerMetricasAgregadas(periodo, { conMedios });
   const clienteId = await alcanceLectura();
   const previo = periodoAnterior(periodo);
   const hoy = fechaLocalMX(new Date());
@@ -682,6 +731,133 @@ export async function obtenerMetricasFirestore(
     graficas: graficasDelPeriodo,
     porCustodio,
     porViaje: agruparPorViaje(reportesA.datos, nombres),
+    porEnvio: porEnvioDeReportes(reportesA.datos),
+    porUnidad,
+  };
+}
+
+/** Registro por viaje bajo demanda, con los nombres resueltos como en el paquete completo. */
+export async function obtenerDetalleViajesFirestore(periodo: RangoFechas): Promise<FilaViaje[]> {
+  const clienteId = await alcanceLectura();
+  const lectura = await traerReportes(periodo, clienteId);
+  const respaldo = new Map(lectura.datos.map((r) => [r.custodioUid, r.custodioCorreo]));
+  const nombres = await obtenerNombresCustodios(
+    lectura.datos.map((r) => r.custodioUid),
+    respaldo,
+  );
+  return agruparPorViaje(lectura.datos, nombres);
+}
+
+/**
+ * Lectura sin registro por seguimiento para pantallas que sólo consumen agregados
+ * (Sistema). Con `metricas_diarias` completo evita leer los reportes del periodo: sólo
+ * consulta directo los días cerrados que faltan y el día actual. Si no hay agregados,
+ * conserva la lectura directa de respaldo.
+ */
+async function obtenerMetricasAgregadas(
+  periodo: RangoFechas,
+  { conMedios = true }: OpcionesMetricas,
+): Promise<Metricas> {
+  const clienteId = await alcanceLectura();
+  const previo = periodoAnterior(periodo);
+  const hoy = fechaLocalMX(new Date());
+  const ayer = diaAnteriorMX();
+  const hastaAgregados = periodo.hasta <= ayer ? periodo.hasta : ayer;
+  const hayDiasAgregados = hastaAgregados >= periodo.desde;
+
+  const [agregados, conteos] = await Promise.all([
+    hayDiasAgregados
+      ? traerMetricasDiarias(periodo.desde, hastaAgregados, clienteId).catch((error: unknown) => {
+          console.warn(
+            '[Métricas] No se pudieron leer las métricas diarias; se usa la lectura directa.',
+            error,
+          );
+          return [];
+        })
+      : Promise.resolve([] as DocMetricaDiaria[]),
+    conteosDeTarjetas(periodo, previo, clienteId),
+  ]);
+  const usarAgregados = agregados.length > 0;
+
+  const diasDirectos = new Set<string>();
+  if (usarAgregados) {
+    const fechasAgregadas = new Set(agregados.map((a) => a.fecha));
+    for (const dia of diasDelRango({ desde: periodo.desde, hasta: hastaAgregados })) {
+      if (!fechasAgregadas.has(dia)) diasDirectos.add(dia);
+    }
+    if (hoy >= periodo.desde && hoy <= periodo.hasta) diasDirectos.add(hoy);
+  }
+
+  let reportesDirectos: ReporteLite[] = [];
+  let reportesRecortados = false;
+  if (usarAgregados) {
+    if (diasDirectos.size > 0) {
+      const dias = [...diasDirectos].sort();
+      const lectura = await traerReportes(
+        { desde: dias[0]!, hasta: dias[dias.length - 1]! },
+        clienteId,
+      );
+      reportesDirectos = lectura.datos.filter((r) => diasDirectos.has(r.fechaLocal));
+      reportesRecortados = lectura.recortado;
+    }
+  } else {
+    const lectura = await traerReportes(periodo, clienteId);
+    reportesDirectos = lectura.datos;
+    reportesRecortados = lectura.recortado;
+  }
+
+  const respaldo = new Map(reportesDirectos.map((r) => [r.custodioUid, r.custodioCorreo]));
+  const uids = usarAgregados
+    ? [
+        ...new Set([
+          ...agregados.flatMap((a) => Object.keys(a.porCustodio)),
+          ...reportesDirectos.map((r) => r.custodioUid),
+        ]),
+      ].filter((u) => u !== '')
+    : reportesDirectos.map((r) => r.custodioUid);
+  const nombres = await obtenerNombresCustodios(uids, respaldo);
+
+  let mediosDirectos: MedioLite[] = [];
+  let mediosRecortados = false;
+  if (conMedios && reportesDirectos.length > 0) {
+    const dias = [...new Set(reportesDirectos.map((r) => r.fechaLocal))].sort();
+    const lectura = await traerMedios(
+      { desde: dias[0]!, hasta: dias[dias.length - 1]! },
+      clienteId,
+    );
+    const directos = new Set(reportesDirectos.map((r) => r.fechaLocal));
+    mediosDirectos = lectura.datos.filter((m) => directos.has(m.fechaLocal));
+    mediosRecortados = lectura.recortado;
+  }
+
+  const graficasDelPeriodo = usarAgregados
+    ? {
+        descartesPorMotivo: descartesDeAgregados(agregados, reportesDirectos),
+        capturasPorHora: capturasPorHoraDeAgregados(agregados, mediosDirectos),
+        gbAcumulados: gbAcumuladosDeAgregados(agregados, mediosDirectos),
+      }
+    : graficas(reportesDirectos, mediosDirectos);
+  const porCustodio = usarAgregados
+    ? porCustodioDeAgregados(agregados, reportesDirectos, nombres)
+    : agruparPorCustodio(reportesDirectos, nombres);
+  const porUnidad = usarAgregados
+    ? porUnidadDeAgregados(agregados, reportesDirectos)
+    : agruparPorUnidad(reportesDirectos);
+
+  return {
+    folio: folioDePeriodo(periodo),
+    periodo,
+    cobertura: {
+      reportesRecortados: reportesRecortados || conteos.viajesA > TOPE,
+      mediosRecortados,
+    },
+    estadisticas: estadisticasDeConteos(conteos),
+    graficas: graficasDelPeriodo,
+    porCustodio,
+    porViaje: [],
+    porEnvio: usarAgregados
+      ? porEnvioDeAgregados(agregados, reportesDirectos)
+      : porEnvioDeReportes(reportesDirectos),
     porUnidad,
   };
 }
