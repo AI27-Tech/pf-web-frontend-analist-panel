@@ -26,7 +26,7 @@ export function SistemaSection() {
 
   const consulta = useQuery({
     queryKey: ['metricas', rango],
-    queryFn: () => obtenerMetricas(rango),
+    queryFn: () => obtenerMetricas(rango, { conDetalleViajes: false }),
   });
 
   return (

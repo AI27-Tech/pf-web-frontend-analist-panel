@@ -17,6 +17,7 @@ vi.mock('firebase/firestore', () => ({
   runTransaction: (...args: unknown[]) => runTransactionMock(...args),
   serverTimestamp: () => serverTimestampMock(),
   startAfter: vi.fn(),
+  Timestamp: { fromDate: (fecha: Date) => ({ toDate: () => fecha }) },
   where: vi.fn(),
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
@@ -39,10 +40,14 @@ vi.mock('./envios', () => ({
   evaluarCorreccion: (...args: unknown[]) => evaluarCorreccionMock(...args),
 }));
 
-import { getDoc, getDocs } from 'firebase/firestore';
+import { getDoc, getDocs, where } from 'firebase/firestore';
 
 import { construirVistaEnvio, TOPE_ENVIO } from './envios';
-import { corregirVinculacionFirestore, obtenerVistaEnvioFirestore } from './enviosFirestore';
+import {
+  corregirVinculacionFirestore,
+  listarEnviosFirestore,
+  obtenerVistaEnvioFirestore,
+} from './enviosFirestore';
 
 /** Transacción falsa: `get` devuelve lo encolado y `update` se registra para inspección. */
 function transaccionFalsa() {
@@ -227,5 +232,28 @@ describe('obtenerVistaEnvioFirestore (recorte en el tope de archivos)', () => {
     const args = vi.mocked(construirVistaEnvio).mock.calls[0];
     expect((args?.[2] as unknown[]).length).toBe(TOPE_ENVIO);
     expect(args?.[3]).toBe(true);
+  });
+});
+
+describe('listarEnviosFirestore', () => {
+  beforeEach(() => {
+    vi.mocked(getDocs)
+      .mockReset()
+      .mockResolvedValue({ docs: [] } as never);
+    vi.mocked(where).mockClear();
+  });
+
+  it('sin rango conserva la lectura completa del rol', async () => {
+    await listarEnviosFirestore('Colgate');
+
+    expect(where).toHaveBeenCalledWith('clienteId', '==', 'Colgate');
+    expect(where).not.toHaveBeenCalledWith('createdAtServer', '>=', expect.anything());
+  });
+
+  it('con rango acota por createdAtServer en los límites del día de México', async () => {
+    await listarEnviosFirestore(null, { desde: '2026-09-21', hasta: '2026-09-21' });
+
+    expect(where).toHaveBeenCalledWith('createdAtServer', '>=', expect.anything());
+    expect(where).toHaveBeenCalledWith('createdAtServer', '<=', expect.anything());
   });
 });

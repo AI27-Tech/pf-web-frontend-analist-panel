@@ -80,6 +80,8 @@ export interface Metricas {
   porCustodio: EstadisticaCustodio[];
   /** Registro por viaje: una fila por viaje del periodo. */
   porViaje: FilaViaje[];
+  /** Desglose por envío para la gráfica del tablero, sin exigir el registro por viaje. */
+  porEnvio: EstadisticaEnvio[];
   /** Desglose por unidad (placa): una entrada por placa distinta del periodo. */
   porUnidad: EstadisticaUnidad[];
 }
@@ -93,6 +95,12 @@ export interface OpcionesMetricas {
    * series quedan vacías.
    */
   conMedios?: boolean;
+  /**
+   * Incluir el registro por viaje (`porViaje`). Las pantallas que sólo consumen agregados
+   * deben pasar `false`: con `metricas_diarias` completo evita leer los reportes del periodo
+   * y sólo consulta directo los días faltantes o el día actual. Por defecto `true`.
+   */
+  conDetalleViajes?: boolean;
 }
 
 export function obtenerMetricas(
@@ -104,6 +112,13 @@ export function obtenerMetricas(
   // camino de desarrollo (`VITE_DATOS_MOCK=true`) no carga el SDK de Firestore sólo
   // para el reporte, y el módulo de agregaciones sólo entra al bundle cuando se usa.
   return import('./metricasFirestore').then((m) => m.obtenerMetricasFirestore(periodo, opciones));
+}
+
+/** Registro por viaje, separado del paquete agregado para cargarlo sólo cuando la
+ *  pantalla necesita detalle (filtros, actividad, tabla o exportación). */
+export function obtenerDetalleViajes(periodo: RangoFechas): Promise<FilaViaje[]> {
+  if (usarMock) return obtenerMetricasMock(periodo).then((m) => m.porViaje);
+  return import('./metricasFirestore').then((m) => m.obtenerDetalleViajesFirestore(periodo));
 }
 
 /**

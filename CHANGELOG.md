@@ -2,6 +2,81 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:07 15:38
+
+**Resumen:** Se corrigió el orden de la paginación de Seguimientos. Los índices compuestos terminan en `__name__ DESC`, pero la consulta pedía el desempate por id ascendente; Firestore rechazaba la consulta por falta de índice.
+
+**Cambios:**
+
+- `viajesFirestore.ts`: el orden de la página usa `documentId()` descendente para coincidir con los índices desplegados.
+- `viajesQuery.ts`: el desempate por id del mock y del camino en memoria también pasa a descendente, para que el orden no cambie según la fuente.
+- `viajesQuery.test.ts`: se ajustó el desempate esperado.
+- **Verificación:** la página y el conteo con filtros de placa y unidad se ejecutaron contra Firestore de producción sin error.
+
+**Archivos modificados:**
+
+- `src/lib/datos/viajesFirestore.ts`
+- `src/lib/datos/viajesQuery.ts`
+- `src/lib/datos/viajesQuery.test.ts`
+- `CHANGELOG.md`
+
+## 2026:12:07 15:19
+
+**Resumen:** Seguimientos deja de descargar la ventana completa para paginar en memoria. Ahora consulta una página con filtros exactos y un total en el servidor; los selectores conservan las opciones de todo el periodo mediante `metricas_diarias`.
+
+**Cambios:**
+
+- `viajesFirestore.ts`: nuevas `contarViajesFirestore`, `listarViajesPaginaFirestore` y `listarOpcionesFiltrosViajes`. La página usa filtros exactos por `placas`/`custodioUid`, orden por `fechaLocal`, `createdAtServer` e id, y cursores para avanzar sin releer. Los saltos sin cursor reconstruyen las páginas intermedias porque el SDK web no expone `offset`.
+- `viajes.ts`: wrappers con la misma forma para los tres caminos (Firestore y mock).
+- `viajes.index.tsx`: tres consultas independientes para opciones, total y página. Los cursores se reinician al cambiar periodo, filtros o tamaño de página.
+- `ViajesFilters.tsx`: el filtro de unidad usa `custodioUid` internamente y muestra el nombre; el de número económico conserva el valor exacto. Los selectores se alimentan con las opciones globales del periodo.
+- `viajesFirestore.test.ts`: pruebas de conteo con filtros, cursor entre páginas y opciones desde agregados.
+- **Verificación:** 328 pruebas en 37 archivos y typecheck en verde. Los índices de `reportes` para estas consultas se abrieron en `pf-infra-firebase` PR #35; su despliegue queda pendiente.
+
+**Archivos modificados:**
+
+- `src/lib/datos/viajesFirestore.ts`
+- `src/lib/datos/viajes.ts`
+- `src/lib/datos/viajesFirestore.test.ts`
+- `src/features/viajes/ViajesFilters.tsx`
+- `src/routes/_privado/viajes.index.tsx`
+- `CHANGELOG.md`
+
+## 2026:12:07 14:17
+
+**Resumen:** Se redujeron las lecturas de Firestore del panel sin cambiar los datos que muestran las pantallas: Sistema y Reporte separan el detalle por viaje, la galería arranca con una página, las placas y los envíos se cargan bajo demanda, y la tab Envíos consulta sólo su periodo.
+
+**Cambios:**
+
+- `metricas.ts` / `metricasFirestore.ts`: nueva opción `conDetalleViajes` y función `obtenerDetalleViajes`. Sistema usa `conDetalleViajes: false`: con `metricas_diarias` completo evita leer los reportes del periodo y sólo consulta directo los días faltantes o el día actual. Se agregó `porEnvio` al paquete de métricas para que la gráfica de envíos no dependa del registro por viaje.
+- `ReporteSection.tsx`: el resumen se carga sin `porViaje`; el detalle se pide al filtrar, exportar, abrir reportes o acercarse a Actividad/Registro. La gráfica de envíos usa el agregado `porEnvio`. Los envíos del selector se cargan al interactuar con los filtros.
+- `GraficasReporteSection.tsx` / `GraficasEnvio.tsx`: consumen `EstadisticaEnvio[]` en vez de derivar la gráfica desde todos los viajes.
+- `GaleriaSection.tsx`: primera carga con `limite` de una página; los filtros de cliente, la paginación y el visor activan la lectura acotada completa. Las placas se cargan al primer foco o toque en los filtros.
+- `envios.ts` / `enviosFirestore.ts`: `listarEnvios(rango)` acota por `createdAtServer` en la tab Envíos. Se agregaron `inicioDelDiaMx` y `finDelDiaMx` para respetar el día local de México.
+- `envios.index.tsx`: la consulta y su clave de caché incluyen el periodo.
+- `metricasMock.ts`: se agregó `porEnvio` al mock para conservar la gráfica en modo desarrollo.
+- **Verificación:** 325 pruebas en 37 archivos, typecheck, eslint (0 errores), prettier y build de producción limpios.
+
+**Archivos modificados:**
+
+- `src/features/galeria/GaleriaSection.tsx`
+- `src/features/galeria/GaleriaSection.test.tsx`
+- `src/features/reporte/GraficasReporteSection.tsx`
+- `src/features/reporte/ReporteSection.tsx`
+- `src/features/reporte/graficas/GraficasEnvio.tsx`
+- `src/features/sistema/SistemaSection.tsx`
+- `src/lib/datos/envios.ts`
+- `src/lib/datos/enviosFirestore.ts`
+- `src/lib/datos/enviosFirestore.test.ts`
+- `src/lib/datos/metricas.ts`
+- `src/lib/datos/metricasFirestore.ts`
+- `src/lib/datos/metricasFirestore.test.ts`
+- `src/lib/datos/metricasMock.ts`
+- `src/lib/formato/fechas.ts`
+- `src/lib/formato/fechas.test.ts`
+- `src/routes/_privado/envios.index.tsx`
+- `CHANGELOG.md`
+
 ## 2026:12:02 — Registro de envío: segundo número económico opcional
 
 **Resumen:** el formulario de Checklist admite un segundo número económico, opcional y solo como dato del registro (Producto, 2026-12-02). El primero sigue siendo el que importa: el relevo, la vinculación y la edición no cambian. Espejo del backend (`pf-infra-firebase`, `numeroEconomico2` en `validarAlta`/`registrarEnvio`).

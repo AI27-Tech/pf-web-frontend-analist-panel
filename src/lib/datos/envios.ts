@@ -29,6 +29,7 @@ import {
   obtenerVistaEnvioMock,
 } from './enviosMock';
 import { alcanceLectura } from './accesoPanel';
+import type { RangoFechas } from '@/lib/formato/fechas';
 
 /** Tope de archivos que se leen de un solo envío. Acota las lecturas (y el costo) de una
  *  visita a un envío con mucha actividad. Un envío normal no lo alcanza. */
@@ -126,10 +127,11 @@ export function obtenerEnvio(shipmentId: string): Promise<Envio | null> {
 }
 
 /** Envíos visibles para el rol (todos para el Analista, los de su empresa para el
- *  Cliente), del más reciente al más antiguo. Alimenta el dropdown «Envío» del reporte. */
-export async function listarEnvios(): Promise<Envio[]> {
+ *  Cliente), del más reciente al más antiguo. Con `rango` acota por fecha de registro
+ *  para la tab Envíos; sin `rango` alimenta los selectores del reporte. */
+export async function listarEnvios(rango?: RangoFechas): Promise<Envio[]> {
   const clienteId = await alcanceLectura();
-  return datosMockActivos ? listarEnviosMock(clienteId) : listarEnviosFirestore(clienteId);
+  return datosMockActivos ? listarEnviosMock(clienteId) : listarEnviosFirestore(clienteId, rango);
 }
 
 /** Vista completa del envío, o `null` si no existe o el Cliente no lo debe ver. */
