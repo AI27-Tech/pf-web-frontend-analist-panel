@@ -1,4 +1,4 @@
-import type { EstadisticaCustodio, EstadisticaUnidad, FilaViaje } from '@/lib/datos/tipos';
+import type { EstadisticaCustodio, EstadisticaEnvio, EstadisticaUnidad } from '@/lib/datos/tipos';
 
 import type { FiltroReporte } from './filtros';
 import { GraficaEnvios } from './graficas/GraficasEnvio';
@@ -15,7 +15,7 @@ import {
 export interface GraficasReporteSectionProps {
   porCustodio: EstadisticaCustodio[];
   porUnidad: EstadisticaUnidad[];
-  porViaje: FilaViaje[];
+  porEnvio: EstadisticaEnvio[];
   filtro: FiltroReporte;
   onFiltroChange: (filtro: FiltroReporte) => void;
   /** Shipment ID del envío abierto en la URL, o `null`. */
@@ -27,7 +27,7 @@ export interface GraficasReporteSectionProps {
 export function GraficasReporteSection({
   porCustodio,
   porUnidad,
-  porViaje,
+  porEnvio,
   filtro,
   onFiltroChange,
   envioSeleccionado,
@@ -70,7 +70,7 @@ export function GraficasReporteSection({
           onSeleccionar={alternarUnidad}
         />
         <GraficaEnvios
-          porViaje={porViaje}
+          envios={porEnvio}
           seleccion={envioSeleccionado}
           onSeleccionar={onSeleccionarEnvio}
         />

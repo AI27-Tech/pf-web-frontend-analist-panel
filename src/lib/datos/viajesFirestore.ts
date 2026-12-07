@@ -1,21 +1,27 @@
 import {
   collection,
+  count,
   doc,
+  documentId,
+  getAggregateFromServer,
   getDoc,
   getDocs,
   limit,
   orderBy,
   query,
+  startAfter,
   where,
   type DocumentData,
   type QueryConstraint,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 
 import { firestore } from '@/lib/firebase/cliente';
 
 import { alcanceLectura } from './accesoPanel';
-import { enriquecerConNombres } from './custodios';
-import type { Viaje } from './tipos';
+import { enriquecerConNombres, obtenerNombresCustodios } from './custodios';
+import { diasDelRango, fechaLocalDe, type RangoFechas } from '@/lib/formato/fechas';
+import type { FiltrosViaje, Viaje } from './tipos';
 
 /**
  * Conteo de fotos y audios de un viaje, respetando que `resumenMedios` es un SNAPSHOT
@@ -138,6 +144,221 @@ export async function listarPlacasFirestore(rango: {
     if (typeof valor === 'string' && valor.length > 0) placas.add(valor);
   }
   return [...placas].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
+export interface OpcionesFiltrosViajes {
+  placas: string[];
+  unidades: { uid: string; nombre: string }[];
+}
+
+export interface PaginaViajes {
+  viajes: Viaje[];
+  ultimoDocumento: QueryDocumentSnapshot | null;
+}
+
+function restriccionesViajes(
+  clienteId: string | null,
+  rango: RangoFechas,
+  filtros: Pick<FiltrosViaje, 'placas' | 'custodioUid' | 'etiqueta' | 'isUpdated'>,
+): QueryConstraint[] {
+  const restricciones: QueryConstraint[] = [];
+  if (clienteId !== null) restricciones.push(where('clienteId', '==', clienteId));
+  if (rango.desde) restricciones.push(where('fechaLocal', '>=', rango.desde));
+  if (rango.hasta) restricciones.push(where('fechaLocal', '<=', rango.hasta));
+  if (filtros.placas) restricciones.push(where('placas', '==', filtros.placas));
+  if (filtros.custodioUid) restricciones.push(where('custodioUid', '==', filtros.custodioUid));
+  if (filtros.etiqueta) {
+    restricciones.push(where('etiquetas', 'array-contains', filtros.etiqueta));
+  }
+  if (filtros.isUpdated !== undefined) {
+    restricciones.push(where('hayNovedad', '==', filtros.isUpdated));
+  }
+  return restricciones;
+}
+
+/** Total de viajes que satisfacen los filtros, sin descargar sus documentos. */
+export async function contarViajesFirestore(
+  rango: RangoFechas,
+  filtros: Pick<FiltrosViaje, 'placas' | 'custodioUid' | 'etiqueta' | 'isUpdated'>,
+): Promise<number> {
+  const clienteId = await alcanceLectura();
+  const consulta = query(
+    collection(firestore, 'reportes'),
+    ...restriccionesViajes(clienteId, rango, filtros),
+  );
+  const resultado = await getAggregateFromServer(consulta, { total: count() });
+  return resultado.data().total;
+}
+
+/**
+ * Una página de viajes con el mismo orden que `queryViajes` (día, apertura e id). El
+ * cursor de cada página se guarda en `cursores`; un salto sin cursor previo reconstruye
+ * las páginas intermedias para no depender de `offset` (que el SDK web no expone).
+ */
+export async function listarViajesPaginaFirestore(
+  rango: RangoFechas,
+  filtros: Pick<FiltrosViaje, 'placas' | 'custodioUid' | 'etiqueta' | 'isUpdated'>,
+  pagina: number,
+  tamano: number,
+  cursores: Map<number, QueryDocumentSnapshot>,
+): Promise<PaginaViajes> {
+  const clienteId = await alcanceLectura();
+  const base: QueryConstraint[] = [
+    ...restriccionesViajes(clienteId, rango, filtros),
+    orderBy('fechaLocal', 'desc'),
+    orderBy('createdAtServer', 'desc'),
+    orderBy(documentId(), 'desc'),
+    limit(tamano),
+  ];
+
+  let cursor = pagina > 1 ? cursores.get(pagina - 1) : undefined;
+  if (pagina > 1 && !cursor) {
+    let previa: QueryDocumentSnapshot | undefined = cursores.get(1);
+    if (!previa) {
+      const primera = await getDocs(query(collection(firestore, 'reportes'), ...base));
+      previa = primera.docs[primera.docs.length - 1];
+      if (previa) cursores.set(1, previa);
+    }
+    for (let p = 2; p < pagina && previa; p += 1) {
+      const intermedia = await getDocs(
+        query(collection(firestore, 'reportes'), ...base, startAfter(previa)),
+      );
+      previa = intermedia.docs[intermedia.docs.length - 1];
+      if (previa) cursores.set(p, previa);
+    }
+    cursor = previa;
+  }
+
+  const restricciones = cursor ? [...base, startAfter(cursor)] : base;
+  const resultado = await getDocs(query(collection(firestore, 'reportes'), ...restricciones));
+  const docs = resultado.docs;
+  const ultimoDocumento = docs.length > 0 ? docs[docs.length - 1]! : null;
+  if (ultimoDocumento) cursores.set(pagina, ultimoDocumento);
+
+  const viajes = docs.map((documento) => aViaje(documento.id, documento.data()));
+  return { viajes: await enriquecerConNombres(viajes), ultimoDocumento };
+}
+
+interface MetricaDiariaFiltro {
+  fecha?: unknown;
+  porUnidad?: unknown;
+  porCustodio?: unknown;
+}
+
+function claves(objeto: unknown): string[] {
+  return objeto !== null && typeof objeto === 'object' ? Object.keys(objeto) : [];
+}
+
+function opcionesDesdeReportes(docs: DocumentData[]): OpcionesFiltrosViajes {
+  const placas = new Set<string>();
+  const unidades = new Map<string, { uid: string; nombre: string }>();
+  for (const d of docs) {
+    if (typeof d.placas === 'string' && d.placas !== '') placas.add(d.placas);
+    if (typeof d.custodioUid !== 'string' || d.custodioUid === '') continue;
+    const nombre =
+      typeof d.custodioName === 'string' && d.custodioName !== ''
+        ? d.custodioName
+        : typeof d.custodioCorreo === 'string' && d.custodioCorreo !== ''
+          ? d.custodioCorreo
+          : d.custodioUid;
+    unidades.set(d.custodioUid, { uid: d.custodioUid, nombre });
+  }
+  return {
+    placas: [...placas].sort((a, b) => a.localeCompare(b, 'es')),
+    unidades: [...unidades.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+  };
+}
+
+/**
+ * Opciones globales de los selectores de Seguimientos. El Analista las toma de
+ * `metricas_diarias` y sólo lee directo los días faltantes o el día actual; el Cliente
+ * conserva su lectura directa porque no puede leer `usuarios` para resolver nombres.
+ */
+export async function listarOpcionesFiltrosViajes(
+  rango: RangoFechas,
+): Promise<OpcionesFiltrosViajes> {
+  const clienteId = await alcanceLectura();
+
+  if (clienteId !== null) {
+    const resultado = await getDocs(
+      query(collection(firestore, 'reportes'), ...restriccionesViajes(clienteId, rango, {})),
+    );
+    return opcionesDesdeReportes(resultado.docs.map((documento) => documento.data()));
+  }
+
+  const hoy = fechaLocalDe(new Date());
+  const ayer = fechaLocalDe(new Date(Date.now() - 86_400_000));
+  const hastaAgregados = rango.hasta <= ayer ? rango.hasta : ayer;
+  const hayDiasAgregados = hastaAgregados >= rango.desde;
+
+  let agregados: MetricaDiariaFiltro[] = [];
+  if (hayDiasAgregados) {
+    try {
+      const resultado = await getDocs(
+        query(
+          collection(firestore, 'metricas_diarias'),
+          where('fecha', '>=', rango.desde),
+          where('fecha', '<=', hastaAgregados),
+        ),
+      );
+      agregados = resultado.docs.map((documento) => documento.data() as MetricaDiariaFiltro);
+    } catch {
+      agregados = [];
+    }
+  }
+
+  const diasDirectos = new Set<string>();
+  if (agregados.length > 0) {
+    const fechasAgregadas = new Set(
+      agregados.map((a) => a.fecha).filter((fecha): fecha is string => typeof fecha === 'string'),
+    );
+    for (const dia of diasDelRango({ desde: rango.desde, hasta: hastaAgregados })) {
+      if (!fechasAgregadas.has(dia)) diasDirectos.add(dia);
+    }
+    if (hoy >= rango.desde && hoy <= rango.hasta) diasDirectos.add(hoy);
+  }
+
+  let docs: DocumentData[] = [];
+  if (agregados.length === 0) {
+    const resultado = await getDocs(
+      query(collection(firestore, 'reportes'), ...restriccionesViajes(null, rango, {})),
+    );
+    docs = resultado.docs.map((documento) => documento.data());
+  } else if (diasDirectos.size > 0) {
+    const dias = [...diasDirectos].sort();
+    const resultado = await getDocs(
+      query(
+        collection(firestore, 'reportes'),
+        ...restriccionesViajes(null, { desde: dias[0]!, hasta: dias[dias.length - 1]! }, {}),
+      ),
+    );
+    docs = resultado.docs
+      .map((documento) => documento.data())
+      .filter((d) => typeof d.fechaLocal === 'string' && diasDirectos.has(d.fechaLocal));
+  }
+
+  const placas = new Set<string>();
+  const uids = new Set<string>();
+  for (const agregado of agregados) {
+    for (const placa of claves(agregado.porUnidad)) placas.add(placa);
+    for (const uid of claves(agregado.porCustodio)) uids.add(uid);
+  }
+  const respaldo = new Map<string, string>();
+  for (const d of docs) {
+    if (typeof d.placas === 'string' && d.placas !== '') placas.add(d.placas);
+    if (typeof d.custodioUid !== 'string' || d.custodioUid === '') continue;
+    uids.add(d.custodioUid);
+    if (typeof d.custodioCorreo === 'string' && d.custodioCorreo !== '') {
+      respaldo.set(d.custodioUid, d.custodioCorreo);
+    }
+  }
+  const nombres = await obtenerNombresCustodios([...uids], respaldo);
+  return {
+    placas: [...placas].sort((a, b) => a.localeCompare(b, 'es')),
+    unidades: [...uids]
+      .map((uid) => ({ uid, nombre: nombres.get(uid) ?? respaldo.get(uid) ?? uid }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+  };
 }
 
 export async function obtenerViajeFirestore(id: string): Promise<Viaje | null> {

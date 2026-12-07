@@ -1,11 +1,15 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 
 import { EncabezadoPagina } from '@/components/EncabezadoPagina';
 import type { FiltrosViaje } from '@/lib/datos/tipos';
-import { listarVentanaViajes } from '@/lib/datos/viajes';
-import { queryViajes } from '@/lib/datos/viajesQuery';
+import {
+  contarViajes,
+  listarOpcionesFiltrosViajes,
+  listarViajesPagina,
+  type CursorViajes,
+} from '@/lib/datos/viajes';
 import { resolverPeriodo, type SeleccionPeriodo } from '@/lib/formato/fechas';
 
 import { ViajesFilters } from '@/features/viajes/ViajesFilters';
@@ -15,8 +19,8 @@ export const Route = createFileRoute('/_privado/viajes/')({
   component: Pantalla_Viajes,
 });
 
-/** Los criterios de `FiltrosViaje`. */
-type CriteriosSueltos = Pick<FiltrosViaje, 'placas' | 'custodioName' | 'etiqueta' | 'isUpdated'>;
+/** Los criterios exactos que entiende la consulta paginada de Firestore. */
+type CriteriosSueltos = Pick<FiltrosViaje, 'placas' | 'custodioUid'>;
 
 function Pantalla_Viajes() {
   const navigate = useNavigate();
@@ -28,57 +32,70 @@ function Pantalla_Viajes() {
   const [pageSize, setPageSize] = useState(10);
 
   const { desde, hasta } = resolverPeriodo(periodo);
+  const claveCursores = `${desde}|${hasta}|${criterios.placas ?? ''}|${
+    criterios.custodioUid ?? ''
+  }|${pageSize}`;
+  const cursores = useRef<{ clave: string; docs: Map<number, CursorViajes> }>({
+    clave: '',
+    docs: new Map(),
+  });
 
-  // Una sola lectura por ventana de fechas: la clave NO incluye la página ni los
-  // criterios, así que paginar o filtrar no vuelve a leer Firestore. El filtro, el orden
-  // y el corte se aplican en memoria con la misma función pura `queryViajes`.
-  const consultaVentana = useQuery({
-    queryKey: ['viajes-ventana', desde, hasta],
-    queryFn: () => listarVentanaViajes({ desde, hasta }),
+  // Los selectores conservan las opciones de todo el periodo sin descargar los viajes.
+  const consultaOpciones = useQuery({
+    queryKey: ['viajes-filtros', desde, hasta],
+    queryFn: () => listarOpcionesFiltrosViajes({ desde, hasta }),
     placeholderData: keepPreviousData,
   });
-  const ventana = consultaVentana.data;
 
-  const pagina = useMemo(
-    () =>
-      ventana
-        ? queryViajes(ventana, { desde, hasta, ...criterios, page, pageSize })
-        : { viajes: [], total: 0 },
-    [ventana, desde, hasta, criterios, page, pageSize],
-  );
+  // El total se calcula en el servidor una vez por combinación de filtros.
+  const consultaTotal = useQuery({
+    queryKey: ['viajes-total', desde, hasta, criterios.placas ?? '', criterios.custodioUid ?? ''],
+    queryFn: () => contarViajes({ desde, hasta }, criterios),
+    placeholderData: keepPreviousData,
+  });
 
-  // Opciones de los selectores: los valores de la MISMA ventana ya cargada, sin lecturas
-  // extra. El nombre de unidad es el que muestra la tabla (`custodioName` o el correo).
-  const placas = useMemo(
-    () =>
-      [...new Set((ventana ?? []).map((v) => v.placas).filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b, 'es'),
-      ),
-    [ventana],
-  );
-  const unidades = useMemo(
-    () =>
-      [
-        ...new Set((ventana ?? []).map((v) => v.custodioName ?? v.custodioCorreo).filter(Boolean)),
-      ].sort((a, b) => a.localeCompare(b, 'es')),
-    [ventana],
-  );
+  // La página se lee con filtros exactos y cursor. Cambiar de página no vuelve a leer
+  // las anteriores; si se salta a una página sin cursor, Firestore usa offset.
+  const consultaPagina = useQuery({
+    queryKey: [
+      'viajes-pagina',
+      desde,
+      hasta,
+      criterios.placas ?? '',
+      criterios.custodioUid ?? '',
+      page,
+      pageSize,
+    ],
+    queryFn: () => {
+      if (cursores.current.clave !== claveCursores) {
+        cursores.current = { clave: claveCursores, docs: new Map() };
+      }
+      return listarViajesPagina({ desde, hasta }, criterios, page, pageSize, cursores.current.docs);
+    },
+    placeholderData: keepPreviousData,
+  });
 
-  const estado: 'cargando' | 'listo' | 'error' = consultaVentana.isPending
-    ? 'cargando'
-    : consultaVentana.isError
-      ? 'error'
-      : 'listo';
+  const placas = consultaOpciones.data?.placas ?? [];
+  const unidades = consultaOpciones.data?.unidades ?? [];
+  const total = consultaTotal.data ?? 0;
+  const viajes = consultaPagina.data?.viajes ?? [];
+
+  const estado: 'cargando' | 'listo' | 'error' =
+    consultaPagina.isPending || consultaTotal.isPending
+      ? 'cargando'
+      : consultaPagina.isError || consultaTotal.isError
+        ? 'error'
+        : 'listo';
 
   function handleFiltrosChange(nuevosFiltros: FiltrosViaje) {
-    setPeriodo({ atajo: 'rango', desde: nuevosFiltros.desde, hasta: nuevosFiltros.hasta });
+    if (nuevosFiltros.desde !== desde || nuevosFiltros.hasta !== hasta) {
+      setPeriodo({ atajo: 'rango', desde: nuevosFiltros.desde, hasta: nuevosFiltros.hasta });
+    }
     setCriterios({
       ...(nuevosFiltros.placas !== undefined ? { placas: nuevosFiltros.placas } : {}),
-      ...(nuevosFiltros.custodioName !== undefined
-        ? { custodioName: nuevosFiltros.custodioName }
+      ...(nuevosFiltros.custodioUid !== undefined
+        ? { custodioUid: nuevosFiltros.custodioUid }
         : {}),
-      ...(nuevosFiltros.etiqueta !== undefined ? { etiqueta: nuevosFiltros.etiqueta } : {}),
-      ...(nuevosFiltros.isUpdated !== undefined ? { isUpdated: nuevosFiltros.isUpdated } : {}),
     });
     // Cualquier cambio de filtro reinicia la página a 1.
     setPage(1);
@@ -100,6 +117,12 @@ function Pantalla_Viajes() {
     setPage(1);
   }
 
+  function reintentar() {
+    void consultaPagina.refetch();
+    void consultaTotal.refetch();
+    void consultaOpciones.refetch();
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <EncabezadoPagina titulo="Seguimientos" />
@@ -113,15 +136,15 @@ function Pantalla_Viajes() {
           unidades={unidades}
         />
         <ViajesList
-          viajes={pagina.viajes}
-          total={pagina.total}
+          viajes={viajes}
+          total={total}
           estado={estado}
           page={page}
           pageSize={pageSize}
           onPageChange={setPage}
           onPageSizeChange={handlePageSizeChange}
           onAbrirViaje={handleAbrirViaje}
-          onReintentar={() => consultaVentana.refetch()}
+          onReintentar={reintentar}
           onLimpiarFiltros={handleLimpiarFiltros}
           periodo={{ desde, hasta }}
         />
