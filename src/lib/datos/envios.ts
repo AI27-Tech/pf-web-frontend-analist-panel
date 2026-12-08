@@ -19,8 +19,10 @@ import {
   editarEnvioFirestore,
   listarEnviosFirestore,
   obtenerEnvioFirestore,
+  obtenerValidacionesEnvioFirestore,
   obtenerVistaEnvioFirestore,
 } from './enviosFirestore';
+import { enriquecerMediosConNombres } from './custodios';
 import {
   corregirVinculacionMock,
   editarEnvioMock,
@@ -139,6 +141,30 @@ export function obtenerVistaEnvio(shipmentId: string): Promise<VistaEnvio | null
   return datosMockActivos
     ? obtenerVistaEnvioMock(shipmentId)
     : obtenerVistaEnvioFirestore(shipmentId);
+}
+
+/**
+ * Validaciones completas de un envío para totales reales: seguimientos con TODOS sus
+ * medios, sin el tope de archivos de la vista. `null` si el envío no existe o el Cliente
+ * no lo debe ver.
+ */
+export async function obtenerValidacionesEnvio(
+  shipmentId: string,
+): Promise<EnvioSeguimiento[] | null> {
+  if (datosMockActivos) {
+    const vista = await obtenerVistaEnvioMock(shipmentId);
+    return vista?.seguimientos ?? null;
+  }
+  const vista = await obtenerValidacionesEnvioFirestore(shipmentId);
+  if (!vista) return null;
+  const medios = await enriquecerMediosConNombres(
+    vista.seguimientos.flatMap((seguimiento) => seguimiento.medios),
+  );
+  const porId = new Map(medios.map((medio) => [medio.id, medio]));
+  return vista.seguimientos.map((seguimiento) => ({
+    ...seguimiento,
+    medios: seguimiento.medios.map((medio) => porId.get(medio.id) ?? medio),
+  }));
 }
 
 /** Corrige el vínculo de un seguimiento. Sólo el Analista; la autorización real es la

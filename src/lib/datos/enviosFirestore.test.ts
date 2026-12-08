@@ -24,7 +24,7 @@ vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
 vi.mock('@/lib/firebase/cliente', () => ({ firestore: {}, funciones: {} }));
 
 const cargarPerfilMock = vi.fn();
-const alcanceLecturaMock = vi.fn(async () => null);
+const alcanceLecturaMock = vi.fn<() => Promise<string | null>>(async () => null);
 vi.mock('./accesoPanel', () => ({
   cargarPerfil: (...args: unknown[]) => cargarPerfilMock(...args),
   alcanceLectura: () => alcanceLecturaMock(),
@@ -46,6 +46,7 @@ import { construirVistaEnvio, TOPE_ENVIO } from './envios';
 import {
   corregirVinculacionFirestore,
   listarEnviosFirestore,
+  obtenerValidacionesEnvioFirestore,
   obtenerVistaEnvioFirestore,
 } from './enviosFirestore';
 
@@ -232,6 +233,61 @@ describe('obtenerVistaEnvioFirestore (recorte en el tope de archivos)', () => {
     const args = vi.mocked(construirVistaEnvio).mock.calls[0];
     expect((args?.[2] as unknown[]).length).toBe(TOPE_ENVIO);
     expect(args?.[3]).toBe(true);
+  });
+});
+
+describe('obtenerValidacionesEnvioFirestore (lectura completa de validaciones)', () => {
+  const docMedio = (i: number) => ({
+    id: `m-${i}`,
+    data: () => ({
+      reporteId: 'r-1',
+      tipo: 'FOTO',
+      storagePath: `medios/r-1/m-${i}.jpg`,
+      fechaLocal: '2026-09-01',
+      createdAtDevice: { toDate: () => new Date('2026-09-01T15:00:00Z') },
+    }),
+  });
+
+  function prepararEnvio(clienteId: string | null) {
+    alcanceLecturaMock.mockResolvedValue(clienteId);
+    vi.mocked(getDoc).mockResolvedValue({
+      exists: () => true,
+      data: () => ({ clienteId: 'Colgate', numeroEconomico: '042', vigente: true }),
+    } as never);
+    vi.mocked(construirVistaEnvio).mockClear();
+    vi.mocked(where).mockClear();
+    vi.mocked(getDocs).mockReset();
+    vi.mocked(getDocs).mockResolvedValueOnce({
+      docs: [{ id: 'r-1', data: () => ({ clienteId: 'Colgate', ciclo: 'CERRADO' }) }],
+    } as never);
+  }
+
+  it('lee los 5001 medios sin tope y entrega recortado false', async () => {
+    prepararEnvio(null);
+    for (let p = 0; p < 10; p += 1) {
+      vi.mocked(getDocs).mockResolvedValueOnce({
+        docs: Array.from({ length: 500 }, (_, i) => docMedio(p * 500 + i)),
+      } as never);
+    }
+    // 5001: diez páginas llenas y una última con un solo medio.
+    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [docMedio(5000)] } as never);
+
+    await obtenerValidacionesEnvioFirestore('7001886000');
+
+    const args = vi.mocked(construirVistaEnvio).mock.calls[0];
+    expect((args?.[2] as unknown[]).length).toBe(5001);
+    expect(args?.[3]).toBe(false);
+  });
+
+  it('para el rol Cliente filtra reportes y medios por su clienteId', async () => {
+    prepararEnvio('Colgate');
+    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [docMedio(0)] } as never);
+
+    await obtenerValidacionesEnvioFirestore('7001886000');
+
+    const filtros = vi.mocked(where).mock.calls.filter(([campo]) => campo === 'clienteId');
+    expect(filtros).toHaveLength(2);
+    expect(filtros.every(([, op, valor]) => op === '==' && valor === 'Colgate')).toBe(true);
   });
 });
 

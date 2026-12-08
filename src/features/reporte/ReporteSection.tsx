@@ -124,7 +124,7 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
   // Exporta exactamente lo que muestra «Registro por viaje». Si el detalle aún no se cargó,
   // se pide en ese momento para no obligar a descargarlo en cada visita.
   const puedeExportar = consulta.isSuccess && !sinDatos;
-  async function exportarCsv(): Promise<void> {
+  async function exportarUnidades(): Promise<void> {
     if (!datos) return;
     const viajes = detalle.data ?? (await obtenerDetalleViajes(rango));
     const filtrados = filtroActivo ? filtrarViajes(viajes, filtro) : viajes;
@@ -146,8 +146,7 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
       <ReporteHeader
         folio={folio}
         seleccion={periodo}
-        onExportarCsv={puedeExportar ? exportarCsv : undefined}
-        onAbrirReportes={
+        onExportarCsv={
           puedeExportar
             ? () => {
                 setCargarEnvios(true);
@@ -175,6 +174,7 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
           porViaje={porViaje}
           envios={envios.data ?? []}
           custodioInicial={filtro.custodio}
+          onExportarUnidades={exportarUnidades}
         />
       )}
 
