@@ -345,13 +345,17 @@ describe('CSV de envíos del periodo', () => {
       createdAtServer: new Date('2026-11-26T17:55:00-06:00'),
     };
     const filas = filasCsvDeEnvios(
-      [{ shipmentId: 'S-100', seguimientos: 2, validaciones: 4, unidades: ['Ana', 'Beto'] }],
+      [
+        { shipmentId: 'S-100', seguimientos: 2, validaciones: 4, unidades: ['Ana', 'Beto'] },
+        { shipmentId: 'S-103', seguimientos: 1, validaciones: 3, unidades: ['Carla'] },
+      ],
       [conHora],
     );
 
     expect(lineas(enviosPeriodoACsv(filas))).toEqual([
       'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones,Unidades que hicieron Seguimiento',
       'S-100,2026-11-26 17:55,042,checklist@colgate.mx,2,4,Ana; Beto',
+      'S-103,,,,1,3,Carla',
     ]);
   });
 
@@ -370,18 +374,15 @@ describe('CSV de envíos del periodo', () => {
     ]);
   });
 
-  it('un Shipment ID sin documento de envío se omite del descargable', () => {
+  it('un envío sin documento queda con hora, económico y registrante vacíos', () => {
     const filas = filasCsvDeEnvios(
-      [
-        { shipmentId: 'S-999', seguimientos: 1, validaciones: 0, unidades: [] },
-        { shipmentId: 'S-100', seguimientos: 2, validaciones: 4, unidades: ['Beto'] },
-      ],
+      [{ shipmentId: 'S-999', seguimientos: 1, validaciones: 0, unidades: [] }],
       envios,
     );
 
     expect(lineas(enviosPeriodoACsv(filas))).toEqual([
       'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones,Unidades que hicieron Seguimiento',
-      'S-100,,042,checklist@colgate.mx,2,4,Beto',
+      'S-999,,,,1,0,',
     ]);
   });
 

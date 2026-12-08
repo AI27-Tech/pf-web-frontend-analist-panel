@@ -386,9 +386,8 @@ function formatoHoraInicio(fecha: Date | null): string {
 /**
  * Cruza las estadísticas de envíos del periodo con los documentos de `envios` para
  * resolver el número económico, la hora de inicio y quién lo registró. Los reportes sin
- * vínculo NO se incluyen: el descargable es de envíos, y «Sin envío» no es un envío
- * (la gráfica del tablero sí los muestra). Los Shipment ID que no tienen documento en
- * `envios` tampoco se incluyen: no son envíos válidos aunque aparezcan en reportes.
+ * vínculo NO se incluyen: el descargable es de envíos, y «Sin envío» no es un envío.
+ * Un envío sin documento (borrado después del periodo) queda con los tres vacíos.
  */
 export function filasCsvDeEnvios(
   estadisticas: EstadisticaEnvio[],
@@ -405,7 +404,7 @@ export function filasCsvDeEnvios(
     ]),
   );
   return estadisticas
-    .filter((e) => e.shipmentId !== SIN_ENVIO && porId.has(e.shipmentId))
+    .filter((e) => e.shipmentId !== SIN_ENVIO)
     .map((e) => {
       const doc = porId.get(e.shipmentId);
       return {
