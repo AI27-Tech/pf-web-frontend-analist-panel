@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Download, Info, Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
+import { obtenerValidacionesEnvio } from '@/lib/datos/envios';
 import { listarMediosDeCustodioEnPeriodo } from '@/lib/datos/medios';
 import type { Envio, EstadisticaCustodio, FilaViaje } from '@/lib/datos/tipos';
 import type { RangoFechas } from '@/lib/formato/fechas';
 
 import { estadisticasDeEnvios } from './agregadosEnvios';
 import { buscarUnidades } from './buscarUnidades';
-import { descargarCsv } from './exportarCsv';
+import { descargarCsv, sanearParaArchivo } from './exportarCsv';
 import { GraficaArchivosPorDia, GraficaViajesPorDia } from './graficas/GraficasReportes';
 import {
   actividadPorDiaACsv,
@@ -17,14 +18,14 @@ import {
   filasCsvDeEnvios,
   nombreArchivoReporte,
   reporteUnidadACsv,
+  validacionesEnvioACsv,
 } from './reportesCsv';
 import { archivosPorDia, viajesPorDia } from './seriesReporte';
 
 /**
- * Modal «Reportes»: reúne los CSV adicionales del panel, cada uno con una gráfica que
- * resume lo mismo que su archivo. El reporte de unidad lee los archivos de la unidad
- * elegida en cuanto se elige; la actividad por día se calcula con los datos del periodo
- * que la pantalla ya cargó, sin consultas nuevas.
+ * Modal «Reportes»: reúne los CSV adicionales del panel. El reporte de unidad lee los
+ * archivos de la unidad elegida en cuanto se elige; la actividad por día se calcula con
+ * los datos del periodo que la pantalla ya cargó, sin consultas nuevas.
  *
  * Se monta sólo mientras está abierto, así que el selector de unidad arranca siempre con
  * la unidad del filtro de la página.
@@ -39,6 +40,8 @@ export interface ReportesModalProps {
   envios: Envio[];
   /** `uid` del custodio filtrado en la página; preselecciona la unidad del reporte. */
   custodioInicial: string | null;
+  /** Descarga el antiguo «Exportar CSV»: una fila por seguimiento del periodo. */
+  onExportarUnidades: () => Promise<void>;
 }
 
 const enteros = new Intl.NumberFormat('es-MX');
@@ -85,6 +88,7 @@ export function ReportesModal({
   porViaje,
   envios,
   custodioInicial,
+  onExportarUnidades,
 }: ReportesModalProps) {
   // Unidad elegida (`uid`) y texto del buscador.
   const [uid, setUid] = useState(custodioInicial ?? '');
@@ -93,6 +97,13 @@ export function ReportesModal({
   );
 
   const [listaAbierta, setListaAbierta] = useState(false);
+  const [shipmentId, setShipmentId] = useState('');
+  const [estadoEnvio, setEstadoEnvio] = useState<
+    'inactivo' | 'cargando' | 'no-encontrado' | 'error'
+  >('inactivo');
+  const [estadoUnidades, setEstadoUnidades] = useState<'inactivo' | 'cargando' | 'error'>(
+    'inactivo',
+  );
 
   // Con una unidad ya elegida se muestran todas, para poder cambiarla sin borrar el texto.
   const opciones = buscarUnidades(porCustodio, uid === '' ? texto : '');
@@ -145,6 +156,36 @@ export function ReportesModal({
     descargarCsv(nombreArchivoReporte(prefijo, rango), csv);
   }
 
+  async function descargarValidaciones(): Promise<void> {
+    const id = shipmentId.trim();
+    if (id === '') return;
+    setEstadoEnvio('cargando');
+    try {
+      const seguimientos = await obtenerValidacionesEnvio(id);
+      if (seguimientos === null) {
+        setEstadoEnvio('no-encontrado');
+        return;
+      }
+      descargarCsv(
+        `validaciones_${sanearParaArchivo(id)}.csv`,
+        validacionesEnvioACsv(seguimientos),
+      );
+      setEstadoEnvio('inactivo');
+    } catch {
+      setEstadoEnvio('error');
+    }
+  }
+
+  async function descargarUnidades(): Promise<void> {
+    setEstadoUnidades('cargando');
+    try {
+      await onExportarUnidades();
+      setEstadoUnidades('inactivo');
+    } catch {
+      setEstadoUnidades('error');
+    }
+  }
+
   return (
     <Modal
       open={open}
@@ -178,7 +219,86 @@ export function ReportesModal({
       </div>
 
       <ItemReporte
-        titulo="Reporte de unidad"
+        titulo="Reporte de envíos en general"
+        descripcion="Una fila por envío: Shipment ID, hora de inicio, número económico, quién lo registró, cantidad de seguimientos, total de validaciones y las unidades que le hicieron seguimiento. Los seguimientos sin envío no se incluyen."
+      >
+        <div>
+          <Button
+            variant="outline"
+            onClick={() =>
+              descargar(
+                'envios_periodo',
+                enviosPeriodoACsv(filasCsvDeEnvios(estadisticasDeEnvios(porViaje), envios)),
+              )
+            }
+            startIcon={<Download size={16} strokeWidth={1.75} />}
+          >
+            Descargar envíos del periodo
+          </Button>
+        </div>
+      </ItemReporte>
+
+      <ItemReporte
+        titulo="Reporte por Envío ID"
+        descripcion="Una fila por validación (foto o audio) del envío, con unidad, coordenadas y fecha de captura. No incluye los seguimientos descartados."
+      >
+        <FormField label="Shipment ID">
+          <Input
+            type="text"
+            placeholder="Ej. 7001886000"
+            autoComplete="off"
+            value={shipmentId}
+            onChange={(e) => {
+              setShipmentId(e.target.value);
+              setEstadoEnvio('inactivo');
+            }}
+          />
+        </FormField>
+        <div>
+          <Button
+            variant="outline"
+            disabled={shipmentId.trim() === '' || estadoEnvio === 'cargando'}
+            onClick={() => void descargarValidaciones()}
+            startIcon={<Download size={16} strokeWidth={1.75} />}
+          >
+            {estadoEnvio === 'cargando' ? 'Generando…' : 'Descargar validaciones'}
+          </Button>
+        </div>
+        {estadoEnvio === 'no-encontrado' && (
+          <p role="alert" className="text-xs text-red-400">
+            No encontramos el envío.
+          </p>
+        )}
+        {estadoEnvio === 'error' && (
+          <p role="alert" className="text-xs text-red-400">
+            No se pudo generar el reporte. Intenta de nuevo.
+          </p>
+        )}
+      </ItemReporte>
+
+      <ItemReporte
+        titulo="Reporte de Unidades en general"
+        descripcion="Una fila por seguimiento del periodo, con unidad, número económico, fecha y cantidades de fotos y audios. Respeta los filtros de la página."
+      >
+        <div>
+          <Button
+            variant="outline"
+            disabled={estadoUnidades === 'cargando'}
+            onClick={() => void descargarUnidades()}
+            startIcon={<Download size={16} strokeWidth={1.75} />}
+          >
+            {estadoUnidades === 'cargando' ? 'Generando…' : 'Descargar unidades en general'}
+          </Button>
+        </div>
+        {estadoUnidades === 'error' && (
+          <p role="alert" className="text-xs text-red-400">
+            No se pudo generar el reporte. Intenta de nuevo.
+          </p>
+        )}
+      </ItemReporte>
+
+      <ItemReporte
+        titulo="Reporte por Unidad"
         descripcion="Una fila por archivo (foto o audio) que subió la unidad en el periodo, con número económico, tipo, fecha, hora y coordenadas."
       >
         <div
@@ -294,26 +414,6 @@ export function ReportesModal({
             startIcon={<Download size={16} strokeWidth={1.75} />}
           >
             Descargar actividad por día
-          </Button>
-        </div>
-      </ItemReporte>
-
-      <ItemReporte
-        titulo="Envíos del periodo"
-        descripcion="Una fila por envío: Shipment ID, hora de inicio, número económico, quién lo registró, cantidad de seguimientos, total de validaciones y las unidades que le hicieron seguimiento. Los seguimientos sin envío no se incluyen."
-      >
-        <div>
-          <Button
-            variant="outline"
-            onClick={() =>
-              descargar(
-                'envios_periodo',
-                enviosPeriodoACsv(filasCsvDeEnvios(estadisticasDeEnvios(porViaje), envios)),
-              )
-            }
-            startIcon={<Download size={16} strokeWidth={1.75} />}
-          >
-            Descargar envíos del periodo
           </Button>
         </div>
       </ItemReporte>
