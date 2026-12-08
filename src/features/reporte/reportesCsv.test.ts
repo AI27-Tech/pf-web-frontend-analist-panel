@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Envio, EstadisticaCustodio, FilaViaje, Medio } from '@/lib/datos/tipos';
+import type {
+  Envio,
+  EnvioSeguimiento,
+  EstadisticaCustodio,
+  FilaViaje,
+  Medio,
+} from '@/lib/datos/tipos';
 
 import { SIN_ENVIO } from './agregadosEnvios';
 import {
@@ -12,6 +18,7 @@ import {
   rankingNumerosEconomicosACsv,
   rankingUnidadesACsv,
   reporteUnidadACsv,
+  validacionesEnvioACsv,
 } from './reportesCsv';
 
 function lineas(csv: string): string[] {
@@ -51,6 +58,20 @@ function viaje(parcial: Partial<FilaViaje>): FilaViaje {
     ciclo: 'CERRADO',
     hayNovedad: false,
     shipmentId: null,
+    ...parcial,
+  };
+}
+
+function seguimiento(parcial: Partial<EnvioSeguimiento> = {}): EnvioSeguimiento {
+  return {
+    id: 's1',
+    clienteId: 'Colgate',
+    ciclo: 'CERRADO',
+    fechaLocal: '2026-09-01',
+    placas: 'ABC-123',
+    custodioCorreo: 'ana@correo.mx',
+    abiertoEn: new Date('2026-09-01T09:00:00Z'),
+    medios: [],
     ...parcial,
   };
 }
@@ -368,6 +389,80 @@ describe('CSV de envíos del periodo', () => {
   it('lista vacía devuelve sólo los encabezados', () => {
     expect(lineas(enviosPeriodoACsv([]))).toEqual([
       'Envio ID,Hora de inicio,Numero economico,Registrado por,Cantidad de seguimientos,Total de validaciones,Unidades que hicieron Seguimiento',
+    ]);
+  });
+});
+
+describe('validacionesEnvioACsv', () => {
+  it('escribe los encabezados exactos y una fila por medio de cada seguimiento no descartado, en orden', () => {
+    const seguimientos: EnvioSeguimiento[] = [
+      seguimiento({
+        id: 's1',
+        custodioCorreo: 'ana@correo.mx',
+        medios: [
+          medio({ id: 'm1', tipo: 'FOTO', custodioNombre: 'Ana' }),
+          // Audio sin GPS y sin nombre: la unidad cae al correo y la fecha cruza de día.
+          medio({
+            id: 'm2',
+            tipo: 'AUDIO',
+            ubicacion: null,
+            capturadoEn: new Date('2026-09-01T02:30:00Z'),
+          }),
+        ],
+      }),
+      // Un seguimiento descartado no aporta filas aunque tenga medios.
+      seguimiento({
+        id: 's2',
+        ciclo: 'DESCARTADO',
+        custodioCorreo: 'descarte@correo.mx',
+        medios: [medio({ id: 'm3', custodioNombre: 'Descartado' })],
+      }),
+      seguimiento({
+        id: 's3',
+        ciclo: 'ACTIVO',
+        custodioCorreo: 'beto@correo.mx',
+        medios: [
+          medio({
+            id: 'm4',
+            tipo: 'AUDIO',
+            custodioNombre: '',
+            capturadoEn: new Date('2026-11-01T20:41:37Z'),
+          }),
+        ],
+      }),
+    ];
+
+    expect(lineas(validacionesEnvioACsv(seguimientos))).toEqual([
+      'Unidad,Tipo de validación,Coordenadas,Fecha',
+      'Ana,Foto,"19.4295154, -99.2059598",2026-09-01 04:00:00',
+      'ana@correo.mx,Audio,,2026-08-31 20:30:00',
+      'beto@correo.mx,Audio,"19.4295154, -99.2059598",2026-11-01 14:41:37',
+    ]);
+  });
+
+  it('sin nombre ni correo deja la unidad vacía, nunca el uid', () => {
+    const csv = validacionesEnvioACsv([
+      seguimiento({
+        custodioCorreo: '',
+        medios: [medio({ custodioUid: 'uid-secreto' })],
+      }),
+    ]);
+
+    expect(lineas(csv)[1]).toBe(',Foto,"19.4295154, -99.2059598",2026-09-01 04:00:00');
+    expect(csv).not.toContain('uid-secreto');
+  });
+
+  it('un medio sin hora de captura deja la fecha vacía en lugar de la época', () => {
+    const csv = validacionesEnvioACsv([
+      seguimiento({ medios: [medio({ capturadoEn: new Date(0) })] }),
+    ]);
+
+    expect(lineas(csv)[1]).toBe('ana@correo.mx,Foto,"19.4295154, -99.2059598",');
+  });
+
+  it('lista vacía devuelve sólo los encabezados', () => {
+    expect(lineas(validacionesEnvioACsv([]))).toEqual([
+      'Unidad,Tipo de validación,Coordenadas,Fecha',
     ]);
   });
 });

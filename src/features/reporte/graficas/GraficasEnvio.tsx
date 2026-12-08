@@ -19,8 +19,8 @@ import { SIN_ENVIO } from '../agregadosEnvios';
 /**
  * Gráfica «Envíos del periodo»: seguimientos y validaciones por Shipment ID, en barras
  * apiladas horizontales, top 10. Igual que las gráficas de custodio y unidad, un clic en
- * una barra abre ese envío en la vista por Shipment ID. La barra «Sin envío» no navega:
- * no hay vista para ella.
+ * una barra abre ese envío en la vista por Shipment ID. Los reportes sin vínculo se
+ * agrupan como «Sin envío» en los datos, pero no son un envío real y no se dibujan.
  */
 
 const TOP = 10;
@@ -51,17 +51,17 @@ export interface GraficaEnviosProps {
   envios: EstadisticaEnvio[];
   /** Shipment ID del envío abierto en la URL, o `null`. */
   seleccion: string | null;
-  /** Clic en una barra: abre el envío; clic de nuevo lo cierra; «Sin envío» limpia. */
+  /** Clic en una barra: abre el envío; clic de nuevo lo cierra. */
   onSeleccionar: (shipmentId: string | null) => void;
 }
 
 /**
  * Seguimientos vs. validaciones por envío, en barras apiladas horizontales. Top 10 por
  * validaciones. Un clic abre el envío por Shipment ID; otro clic en la misma barra lo
- * cierra; «Sin envío» agrupa los reportes sin vínculo y su clic limpia la selección.
+ * cierra. La entrada «Sin envío» se omite: no es un envío real.
  */
 export function GraficaEnvios({ envios, seleccion, onSeleccionar }: GraficaEnviosProps) {
-  const top = envios.slice(0, TOP);
+  const top = envios.filter((envio) => envio.shipmentId !== SIN_ENVIO).slice(0, TOP);
   const haySeleccion = seleccion !== null;
 
   function alternar(shipmentId: string): void {
@@ -71,7 +71,7 @@ export function GraficaEnvios({ envios, seleccion, onSeleccionar }: GraficaEnvio
   return (
     <PanelGrafica
       titulo="Envíos del periodo"
-      subtitulo="Seguimientos y validaciones por Shipment ID, top 10. Haz clic para abrir el envío; «Sin envío» agrupa los reportes sin vínculo."
+      subtitulo="Seguimientos y validaciones por Shipment ID, top 10. Haz clic para abrir el envío."
     >
       {top.length === 0 ? (
         <GraficaVacia mensaje="No hay envíos con seguimientos en el periodo." />

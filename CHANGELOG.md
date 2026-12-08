@@ -2,6 +2,37 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:07 18:18
+
+**Resumen:** El botón «Exportar CSV» abre ahora el menú de reportes y el viejo botón «Reportes» desaparece. El menú queda ordenado así: envíos en general, envío por Shipment ID, unidades en general (la antigua descarga directa), unidad individual y actividad por día. El nuevo reporte por Shipment ID descarga una fila por validación (foto o audio), sin seguimientos descartados, con unidad, coordenadas y fecha de captura.
+
+**Cambios:**
+
+- `ReporteHeader.tsx`: se retira el botón «Reportes»; «Exportar CSV» abre el menú de exportación.
+- `ReporteSection.tsx`: el callback del encabezado abre el modal y la antigua descarga directa pasa al reporte «Unidades en general».
+- `ReportesModal.tsx`: cinco reportes en el orden acordado; nuevo formulario por Shipment ID con estados de carga, envío inexistente y error.
+- `GraficasEnvio.tsx`: la gráfica de Envíos del periodo omite «Sin envío»; los CSV conservan su comportamiento.
+- `reportesCsv.ts`: `validacionesEnvioACsv` genera `Unidad`, `Tipo de validación`, `Coordenadas` y `Fecha`; unidad con nombre/correo (nunca UID), GPS en una celda y captura en hora de México.
+- `enviosFirestore.ts` / `envios.ts`: `obtenerValidacionesEnvio` lee todos los medios del envío sin el tope de 5,000 de la vista, en lotes y páginas, con aislamiento por empresa; enriquece nombres para el Analista.
+- Pruebas nuevas de CSV, lectura completa, orden del modal, botón único y descargas.
+- **Verificación:** 340 pruebas en 40 archivos, typecheck, ESLint y `npm run build` en verde.
+
+**Archivos modificados:**
+
+- `src/features/reporte/ReporteHeader.tsx`
+- `src/features/reporte/ReporteSection.tsx`
+- `src/features/reporte/ReportesModal.tsx`
+- `src/features/reporte/graficas/GraficasEnvio.tsx`
+- `src/features/reporte/graficas/GraficasEnvio.test.tsx`
+- `src/features/reporte/reportesCsv.ts`
+- `src/lib/datos/enviosFirestore.ts`
+- `src/lib/datos/envios.ts`
+- `src/features/reporte/ReporteHeader.test.tsx`
+- `src/features/reporte/ReportesModal.test.tsx`
+- `src/features/reporte/reportesCsv.test.ts`
+- `src/lib/datos/enviosFirestore.test.ts`
+- `CHANGELOG.md`
+
 ## 2026:12:07 15:38
 
 **Resumen:** Se corrigió el orden de la paginación de Seguimientos. Los índices compuestos terminan en `__name__ DESC`, pero la consulta pedía el desempate por id ascendente; Firestore rechazaba la consulta por falta de índice.

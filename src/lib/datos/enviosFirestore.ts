@@ -116,7 +116,48 @@ export async function obtenerVistaEnvioFirestore(shipmentId: string): Promise<Vi
   const envio = await obtenerEnvioFirestore(shipmentId);
   if (!envio) return null;
   const clienteId = await alcanceLectura();
+  const reportes = await leerReportesDelEnvio(shipmentId, clienteId);
 
+  // Se lee hasta TOPE_ENVIO + 1 para distinguir «justo el tope» de «más que el tope»
+  // (mismo criterio que listarMedios): con exactamente TOPE no hay recorte.
+  const medios = await leerMediosPorLotes(
+    reportes.map((reporte) => reporte.id),
+    clienteId,
+    TOPE_ENVIO,
+  );
+  const recortado = medios.length > TOPE_ENVIO;
+  const dentroDelTope = recortado ? medios.slice(0, TOPE_ENVIO) : medios;
+  return construirVistaEnvio(envio, reportes, dentroDelTope, recortado);
+}
+
+/**
+ * Lectura COMPLETA de las validaciones de un envío: cabecera, seguimientos y TODOS los
+ * medios de los reportes no descartados, sin tope de archivos. La vista acotada del
+ * panel (`obtenerVistaEnvioFirestore`) no sirve para totales reales: aquí se paga la
+ * lectura completa a propósito.
+ *
+ * `null` cuando el envío no existe o, para el Cliente, cuando es de otra empresa: misma
+ * regla que `obtenerEnvioFirestore`.
+ */
+export async function obtenerValidacionesEnvioFirestore(
+  shipmentId: string,
+): Promise<VistaEnvio | null> {
+  const envio = await obtenerEnvioFirestore(shipmentId);
+  if (!envio) return null;
+  const clienteId = await alcanceLectura();
+  const reportes = await leerReportesDelEnvio(shipmentId, clienteId);
+  const ids = reportes
+    .filter((reporte) => reporte.ciclo !== 'DESCARTADO')
+    .map((reporte) => reporte.id);
+  const medios = await leerMediosPorLotes(ids, clienteId);
+  return construirVistaEnvio(envio, reportes, medios, false);
+}
+
+/** Reportes vinculados a un envío, con el filtro de empresa del rol. */
+async function leerReportesDelEnvio(
+  shipmentId: string,
+  clienteId: string | null,
+): Promise<ReporteVinculado[]> {
   const reportesSnap = await getDocs(
     query(
       collection(firestore, 'reportes'),
@@ -124,19 +165,25 @@ export async function obtenerVistaEnvioFirestore(shipmentId: string): Promise<Vi
       where('shipmentId', '==', shipmentId),
     ),
   );
-  const reportes = reportesSnap.docs.map((documento) =>
-    aReporteVinculado(documento.id, documento.data()),
-  );
+  return reportesSnap.docs.map((documento) => aReporteVinculado(documento.id, documento.data()));
+}
 
-  // Medios de todos los reportes del envío, en lotes de `reporteId in [...]` de 30 y con
-  // paginación interna. Se lee hasta TOPE_ENVIO + 1 para distinguir «justo el tope» de
-  // «más que el tope» (mismo criterio que listarMedios): con exactamente TOPE no hay recorte.
+/**
+ * Medios de los reportes indicados, en lotes de `TAMANO_LOTE` ids y páginas de
+ * `TAMANO_PAGINA` con cursor. Con `tope` se lee hasta `tope + 1` para que quien llama
+ * distinga «justo el tope» de «más que el tope»; sin `tope` se leen todos.
+ */
+async function leerMediosPorLotes(
+  ids: string[],
+  clienteId: string | null,
+  tope?: number,
+): Promise<Medio[]> {
   const medios: Medio[] = [];
-  const ids = reportes.map((reporte) => reporte.id);
-  for (let inicio = 0; inicio < ids.length && medios.length <= TOPE_ENVIO; inicio += TAMANO_LOTE) {
+  const dentroDeLectura = () => tope === undefined || medios.length <= tope;
+  for (let inicio = 0; inicio < ids.length && dentroDeLectura(); inicio += TAMANO_LOTE) {
     const lote = ids.slice(inicio, inicio + TAMANO_LOTE);
     let cursor: QueryDocumentSnapshot | undefined;
-    while (medios.length <= TOPE_ENVIO) {
+    while (dentroDeLectura()) {
       const restricciones: QueryConstraint[] = [
         ...(clienteId !== null ? [where('clienteId', '==', clienteId)] : []),
         where('reporteId', 'in', lote),
@@ -145,7 +192,7 @@ export async function obtenerVistaEnvioFirestore(shipmentId: string): Promise<Vi
       if (cursor) restricciones.push(startAfter(cursor));
       const pagina = await getDocs(query(collection(firestore, 'medios'), ...restricciones));
       for (const documento of pagina.docs) {
-        if (medios.length > TOPE_ENVIO) break;
+        if (!dentroDeLectura()) break;
         medios.push(aMedio(documento.id, documento.data()));
       }
       const ultimo = pagina.docs[pagina.docs.length - 1];
@@ -153,10 +200,7 @@ export async function obtenerVistaEnvioFirestore(shipmentId: string): Promise<Vi
       cursor = ultimo;
     }
   }
-
-  const recortado = medios.length > TOPE_ENVIO;
-  const dentroDelTope = recortado ? medios.slice(0, TOPE_ENVIO) : medios;
-  return construirVistaEnvio(envio, reportes, dentroDelTope, recortado);
+  return medios;
 }
 
 /**
