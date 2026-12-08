@@ -14,6 +14,7 @@
 
 import type {
   Envio,
+  EnvioSeguimiento,
   EstadisticaCustodio,
   EstadisticaEnvio,
   FilaViaje,
@@ -385,9 +386,8 @@ function formatoHoraInicio(fecha: Date | null): string {
 /**
  * Cruza las estadísticas de envíos del periodo con los documentos de `envios` para
  * resolver el número económico, la hora de inicio y quién lo registró. Los reportes sin
- * vínculo NO se incluyen: el descargable es de envíos, y «Sin envío» no es un envío
- * (la gráfica del tablero sí los muestra). Un envío sin documento (borrado después del
- * periodo) queda con los tres vacíos.
+ * vínculo NO se incluyen: el descargable es de envíos, y «Sin envío» no es un envío.
+ * Un envío sin documento (borrado después del periodo) queda con los tres vacíos.
  */
 export function filasCsvDeEnvios(
   estadisticas: EstadisticaEnvio[],
@@ -433,4 +433,58 @@ export function enviosPeriodoACsv(filas: FilaCsvEnvio[]): string {
       f.unidades,
     ]),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Validaciones de un envío: una fila por archivo (medio)
+// ---------------------------------------------------------------------------
+
+const ENCABEZADOS_VALIDACIONES = ['Unidad', 'Tipo de validación', 'Coordenadas', 'Fecha'] as const;
+
+const FORMATO_FECHA_VALIDACION = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ZONA_MX,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * Fecha de captura como `YYYY-MM-DD HH:mm:ss` en zona de México. Vacía si el medio no
+ * trae hora: la app rellena con la época (1970) cuando falta, igual que en el reporte de
+ * unidad, y mostrarla sería un dato inventado.
+ */
+function fechaDeValidacion(instante: Date): string {
+  if (instante.getTime() === 0) return '';
+  const partes = FORMATO_FECHA_VALIDACION.formatToParts(instante);
+  const parte = (tipo: Intl.DateTimeFormatPartTypes): string =>
+    partes.find((p) => p.type === tipo)?.value ?? '';
+  return `${parte('year')}-${parte('month')}-${parte('day')} ${parte('hour')}:${parte('minute')}:${parte('second')}`;
+}
+
+/**
+ * Validaciones de un envío: una fila por archivo (medio) de cada seguimiento que no esté
+ * descartado, en el orden recibido. Un descarte (`ciclo == 'DESCARTADO'`) no es una
+ * validación del envío, igual que en `totalesDeEnvio`.
+ *
+ * La unidad es el nombre capturado en el medio; si no viene, el correo del seguimiento;
+ * nunca el `uid`. Las coordenadas van en una sola celda `lat, lng`; la fecha, en zona de
+ * México, y queda vacía cuando el medio no trae hora de captura (época).
+ */
+export function validacionesEnvioACsv(seguimientos: EnvioSeguimiento[]): string {
+  const filas = seguimientos
+    .filter((s) => s.ciclo !== 'DESCARTADO')
+    .flatMap((s) =>
+      s.medios.map((m): CeldaCsv[] => [
+        m.custodioNombre || s.custodioCorreo,
+        TIPO_ARCHIVO[m.tipo],
+        m.ubicacion ? `${m.ubicacion.latitud}, ${m.ubicacion.longitud}` : '',
+        fechaDeValidacion(m.capturadoEn),
+      ]),
+    );
+
+  return tablaACsv(ENCABEZADOS_VALIDACIONES, filas);
 }
