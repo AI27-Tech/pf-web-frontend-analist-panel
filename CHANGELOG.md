@@ -11,7 +11,7 @@ Registro de cambios del proyecto Panel del analista. Las entradas más recientes
 - `ReporteHeader.tsx`: se retira el botón «Reportes»; «Exportar CSV» abre el menú de exportación.
 - `ReporteSection.tsx`: el callback del encabezado abre el modal y la antigua descarga directa pasa al reporte «Unidades en general».
 - `ReportesModal.tsx`: cinco reportes en el orden acordado; nuevo formulario por Shipment ID con estados de carga, envío inexistente y error.
-- `reportesCsv.ts`: `validacionesEnvioACsv` genera `Unidad`, `Tipo de validación`, `Coordenadas` y `Fecha`; unidad con nombre/correo (nunca UID), GPS en una celda y captura en hora de México.
+- `reportesCsv.ts`: `validacionesEnvioACsv` genera `Unidad`, `Tipo de validación`, `Coordenadas` y `Fecha`; unidad con nombre/correo (nunca UID), GPS en una celda y captura en hora de México. El CSV de envíos del periodo omite los Shipment ID que no tienen documento de envío.
 - `enviosFirestore.ts` / `envios.ts`: `obtenerValidacionesEnvio` lee todos los medios del envío sin el tope de 5,000 de la vista, en lotes y páginas, con aislamiento por empresa; enriquece nombres para el Analista.
 - Pruebas nuevas de CSV, lectura completa, orden del modal, botón único y descargas.
 - **Verificación:** 339 pruebas en 39 archivos, typecheck, ESLint y `npm run build` en verde.
