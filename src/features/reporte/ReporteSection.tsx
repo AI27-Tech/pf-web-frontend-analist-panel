@@ -57,10 +57,10 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
   const rango = resolverPeriodo(periodo);
 
   const consulta = useQuery({
-    // Sin `medios`: esta pantalla no muestra las gráficas por hora ni de GB. Sin `porViaje`:
-    // el detalle se carga aparte sólo cuando se necesita.
-    queryKey: ['metricas', rango, 'sin-medios'],
-    queryFn: () => obtenerMetricas(rango, { conMedios: false, conDetalleViajes: false }),
+    // Con `medios`: el mapa de calor del periodo los necesita. Sin `porViaje`: el detalle se
+    // carga aparte sólo cuando se necesita.
+    queryKey: ['metricas', rango, 'con-medios'],
+    queryFn: () => obtenerMetricas(rango, { conMedios: true, conDetalleViajes: false }),
   });
 
   const detalle = useQuery({
@@ -224,6 +224,7 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
                 porCustodio={custodiosFiltrados}
                 porUnidad={porUnidadFiltrada(datos.porUnidad, viajesFiltrados, filtroActivo)}
                 porEnvio={datos.porEnvio}
+                mapaGeo={datos.graficas.mapaGeo}
                 filtro={filtro}
                 onFiltroChange={cambiarFiltro}
                 envioSeleccionado={envio ?? null}

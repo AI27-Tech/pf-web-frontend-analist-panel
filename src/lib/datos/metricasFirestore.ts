@@ -36,10 +36,11 @@ import { firestore } from '@/lib/firebase/cliente';
 
 import { alcanceLectura } from './accesoPanel';
 import { obtenerNombresCustodios } from './custodios';
-import { TOPE_LECTURA_METRICAS, folioDePeriodo } from './metricas';
+import { TOPE_LECTURA_METRICAS, construirMapaGeo, folioDePeriodo } from './metricas';
 import type {
   EstadisticasReporte,
   GraficasReporte,
+  MapaGeo,
   Metricas,
   OpcionesMetricas,
   PuntoCategoria,
@@ -81,6 +82,8 @@ interface MedioLite {
   fechaLocal: string;
   sizeBytes: number;
   capturadoEn: Date | null;
+  /** Coordenadas del GPS de captura, si el custodio dio permiso y hubo fix a tiempo. */
+  gps: { latitud: number; longitud: number } | null;
 }
 
 /** Lo leído de una colección y si la lectura se cortó por el tope. */
@@ -146,11 +149,17 @@ function aReporteLite(id: string, d: DocumentData): ReporteLite {
 }
 
 function aMedioLite(d: DocumentData): MedioLite {
+  const gps = d.gps;
   return {
     tipo: typeof d.tipo === 'string' ? d.tipo : 'FOTO',
     fechaLocal: typeof d.fechaLocal === 'string' ? d.fechaLocal : '',
     sizeBytes: typeof d.sizeBytes === 'number' ? d.sizeBytes : 0,
     capturadoEn: d.createdAtDevice?.toDate?.() ?? null,
+    // Contrato real (pf-app-custodio, `domain/model/Gps.kt`): `lat`, `lng`, `accuracyM`, `ageMs`.
+    gps:
+      typeof gps?.lat === 'number' && typeof gps?.lng === 'number'
+        ? { latitud: gps.lat, longitud: gps.lng }
+        : null,
   };
 }
 
@@ -376,6 +385,13 @@ function gbAcumulados(medios: MedioLite[]): PuntoSerie[] {
   });
 }
 
+/** Mapa de calor geográfico de las capturas del periodo. `total` es el de los medios
+ *  leídos: sirve para que la pantalla diga cuántas capturas quedaron sin coordenadas. */
+function mapaGeo(medios: MedioLite[]): MapaGeo {
+  const puntos = medios.flatMap((m) => (m.gps ? [m.gps] : []));
+  return construirMapaGeo(puntos, medios.length);
+}
+
 function ordenarEnvios(envios: EstadisticaEnvio[]): EstadisticaEnvio[] {
   return envios.sort((a, b) => b.validaciones - a.validaciones || b.seguimientos - a.seguimientos);
 }
@@ -429,6 +445,7 @@ function graficas(reportesA: ReporteLite[], mediosA: MedioLite[]): GraficasRepor
     descartesPorMotivo: descartesPorMotivo(reportesA),
     capturasPorHora: capturasPorHora(mediosA),
     gbAcumulados: gbAcumulados(mediosA),
+    mapaGeo: mapaGeo(mediosA),
   };
 }
 
@@ -680,19 +697,18 @@ export async function obtenerMetricasFirestore(
     ? reportesA.datos.filter((r) => diasDirectos.has(r.fechaLocal))
     : [];
 
-  // Medios de esos días: una lectura acotada que cubre del primer al último día directo,
-  // filtrada en memoria a los días que faltan. Solo se paga si hay reportes directos que
-  // los respalden (sin reportes no hay medios que leer). Si el periodo no tiene
-  // agregados, la lectura directa de siempre (más abajo) cubre todo.
+  // Medios: UNA lectura del periodo cubre las dos necesidades. El mapa de calor usa todas
+  // las capturas porque `metricas_diarias` no guarda coordenadas; las gráficas por hora y de
+  // GB sólo usan los días leídos directo (el día en curso y los que no tienen agregado).
+  // shortcut: es la lectura acotada al tope que ya pagaba esta pantalla; sustituir por un
+  // agregado geográfico cuando exista.
   let mediosDirectos: MedioLite[] = [];
+  let mediosPeriodo: MedioLite[] = [];
   let mediosDirectosRecortados = false;
-  if (usarAgregados && conMedios && reportesDirectos.length > 0) {
-    const dias = [...new Set(reportesDirectos.map((r) => r.fechaLocal))].sort();
-    const lectura = await traerMedios(
-      { desde: dias[0]!, hasta: dias[dias.length - 1]! },
-      clienteId,
-    );
-    mediosDirectos = lectura.datos.filter((m) => diasDirectos.has(m.fechaLocal));
+  if (usarAgregados && conMedios) {
+    const lectura = await traerMedios(periodo, clienteId);
+    mediosPeriodo = lectura.datos;
+    mediosDirectos = mediosPeriodo.filter((m) => diasDirectos.has(m.fechaLocal));
     mediosDirectosRecortados = lectura.recortado;
   }
 
@@ -707,6 +723,7 @@ export async function obtenerMetricasFirestore(
       descartesPorMotivo: descartesDeAgregados(agregados, reportesDirectos),
       capturasPorHora: capturasPorHoraDeAgregados(agregados, mediosDirectos),
       gbAcumulados: gbAcumuladosDeAgregados(agregados, mediosDirectos),
+      mapaGeo: mapaGeo(mediosPeriodo),
     };
     porCustodio = porCustodioDeAgregados(agregados, reportesDirectos, nombres);
     porUnidad = porUnidadDeAgregados(agregados, reportesDirectos);
@@ -817,16 +834,19 @@ async function obtenerMetricasAgregadas(
     : reportesDirectos.map((r) => r.custodioUid);
   const nombres = await obtenerNombresCustodios(uids, respaldo);
 
+  // Medios: UNA lectura del periodo cubre las dos necesidades. El mapa de calor usa todas
+  // las capturas porque `metricas_diarias` no guarda coordenadas; las gráficas por hora y de
+  // GB sólo usan los días leídos directo. Se paga también cuando no hay días directos, que es
+  // el caso del mapa en un periodo ya consolidado.
+  // shortcut: lectura acotada al tope por visita; sustituir por un agregado geográfico.
   let mediosDirectos: MedioLite[] = [];
+  let mediosPeriodo: MedioLite[] = [];
   let mediosRecortados = false;
-  if (conMedios && reportesDirectos.length > 0) {
-    const dias = [...new Set(reportesDirectos.map((r) => r.fechaLocal))].sort();
-    const lectura = await traerMedios(
-      { desde: dias[0]!, hasta: dias[dias.length - 1]! },
-      clienteId,
-    );
+  if (conMedios) {
+    const lectura = await traerMedios(periodo, clienteId);
+    mediosPeriodo = lectura.datos;
     const directos = new Set(reportesDirectos.map((r) => r.fechaLocal));
-    mediosDirectos = lectura.datos.filter((m) => directos.has(m.fechaLocal));
+    mediosDirectos = mediosPeriodo.filter((m) => directos.has(m.fechaLocal));
     mediosRecortados = lectura.recortado;
   }
 
@@ -835,6 +855,7 @@ async function obtenerMetricasAgregadas(
         descartesPorMotivo: descartesDeAgregados(agregados, reportesDirectos),
         capturasPorHora: capturasPorHoraDeAgregados(agregados, mediosDirectos),
         gbAcumulados: gbAcumuladosDeAgregados(agregados, mediosDirectos),
+        mapaGeo: mapaGeo(mediosPeriodo),
       }
     : graficas(reportesDirectos, mediosDirectos);
   const porCustodio = usarAgregados
