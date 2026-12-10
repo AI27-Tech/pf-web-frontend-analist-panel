@@ -13,6 +13,8 @@ export const COLORES = {
   danger: 'var(--color-danger)',
   muted: 'var(--color-text-muted)',
   borde: 'var(--color-border)',
+  /** Relleno de una superficie de referencia, como la tierra del mapa de calor. */
+  superficie: 'var(--color-surface-low)',
 } as const;
 
 /** Estilo del tooltip de recharts, alineado a las superficies del tema. */

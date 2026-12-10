@@ -8,11 +8,12 @@
  * de los mismos viajes que ya muestra la lista.
  */
 
-import { folioDePeriodo } from './metricas';
+import { construirMapaGeo, folioDePeriodo } from './metricas';
 import type {
   EstadisticasEnviosPeriodo,
   EstadisticasReporte,
   GraficasReporte,
+  MapaGeo,
   Metricas,
   PuntoCategoria,
   PuntoSerie,
@@ -246,12 +247,32 @@ function gbAcumulados(viajes: Viaje[], periodo: RangoFechas): PuntoSerie[] {
   return serie;
 }
 
+/**
+ * Puntos sintéticos en un cuadro alrededor de CDMX: el mock no tiene `medios` con GPS.
+ * Determinista (LCG con semilla fija) para que la gráfica no cambie entre renders.
+ */
+function mapaGeo(viajes: Viaje[]): MapaGeo {
+  let estado = 27;
+  const azar = (): number => {
+    estado = (estado * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return estado / 2_147_483_648;
+  };
+  const puntos: { latitud: number; longitud: number }[] = [];
+  for (const viaje of viajes) {
+    for (let i = 0; i < viaje.fotos + viaje.audios; i += 1) {
+      puntos.push({ latitud: 19.3 + azar() * 0.35, longitud: -99.3 + azar() * 0.35 });
+    }
+  }
+  return construirMapaGeo(puntos, puntos.length);
+}
+
 function graficas(periodo: RangoFechas): GraficasReporte {
   const viajes = viajesDelPeriodo(periodo);
   return {
     descartesPorMotivo: descartesPorMotivo(viajes),
     capturasPorHora: capturasPorHora(viajes),
     gbAcumulados: gbAcumulados(viajes, periodo),
+    mapaGeo: mapaGeo(viajes),
   };
 }
 
