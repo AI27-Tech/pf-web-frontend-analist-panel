@@ -1,6 +1,8 @@
+import type { MapaGeo } from '@/lib/datos/metricas';
 import type { EstadisticaCustodio, EstadisticaEnvio, EstadisticaUnidad } from '@/lib/datos/tipos';
 
 import type { FiltroReporte } from './filtros';
+import { GraficaMapaCalorGeo } from './graficas/Graficas';
 import { GraficaEnvios } from './graficas/GraficasEnvio';
 import {
   GraficaFotosAudiosCustodio,
@@ -16,6 +18,8 @@ export interface GraficasReporteSectionProps {
   porCustodio: EstadisticaCustodio[];
   porUnidad: EstadisticaUnidad[];
   porEnvio: EstadisticaEnvio[];
+  /** Coordenadas de captura del periodo, para el mapa de calor. */
+  mapaGeo: MapaGeo;
   filtro: FiltroReporte;
   onFiltroChange: (filtro: FiltroReporte) => void;
   /** Shipment ID del envío abierto en la URL, o `null`. */
@@ -28,6 +32,7 @@ export function GraficasReporteSection({
   porCustodio,
   porUnidad,
   porEnvio,
+  mapaGeo,
   filtro,
   onFiltroChange,
   envioSeleccionado,
@@ -74,6 +79,7 @@ export function GraficasReporteSection({
           seleccion={envioSeleccionado}
           onSeleccionar={onSeleccionarEnvio}
         />
+        <GraficaMapaCalorGeo datos={mapaGeo} />
       </div>
     </section>
   );

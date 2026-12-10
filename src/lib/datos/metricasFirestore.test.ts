@@ -395,8 +395,9 @@ describe('obtenerMetricasFirestore (métricas preagregadas, P2)', () => {
 
     const m = await obtenerMetricasFirestore(periodo);
 
-    // Sin reportes del periodo y sin día actual en el rango: solo dos lecturas.
-    expect(getDocsMock).toHaveBeenCalledTimes(2);
+    // Sin reportes del periodo y sin día actual en el rango: agregados, medios (el mapa de
+    // calor no puede salir de los agregados) y nada más.
+    expect(getDocsMock).toHaveBeenCalledTimes(3);
     expect(m.porCustodio).toEqual([
       { uid: 'c1', nombre: 'Custodio c1', viajes: 2, fotos: 3, audios: 1 },
     ]);
@@ -538,11 +539,13 @@ describe('obtenerMetricasFirestore sin detalle por viaje', () => {
         }),
       ]),
     );
+    // Los medios del periodo sí se leen: el mapa de calor necesita sus coordenadas.
+    getDocsMock.mockResolvedValueOnce(snap([medio()]));
     encolarConteos({ viajesA: 2, incidenciasA: 1, fotosA: 3 });
 
     const m = await obtenerMetricasFirestore(rangoUnDia, { conDetalleViajes: false });
 
-    expect(getDocsMock).toHaveBeenCalledTimes(1);
+    expect(getDocsMock).toHaveBeenCalledTimes(2);
     expect(m.porViaje).toEqual([]);
     expect(m.porCustodio).toEqual([
       { uid: 'c1', nombre: 'Custodio c1', viajes: 2, fotos: 3, audios: 1 },

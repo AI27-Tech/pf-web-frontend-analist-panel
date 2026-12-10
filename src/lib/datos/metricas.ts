@@ -43,6 +43,55 @@ export interface PuntoSerie {
   valor: number;
 }
 
+/** Una celda del mapa de calor: las capturas que cayeron en un cuadro de la retícula. */
+export interface CeldaGeo {
+  latitud: number;
+  longitud: number;
+  capturas: number;
+}
+
+/** Coordenadas de captura del periodo, agrupadas para dibujarlas como mapa de calor.
+ *  NO es un recorrido: son los puntos donde se captó evidencia, no el track de la unidad. */
+export interface MapaGeo {
+  celdas: CeldaGeo[];
+  /** Capturas con GPS utilizable, de las que salen las celdas. */
+  conGps: number;
+  /** Capturas totales del periodo, con GPS y sin él. */
+  total: number;
+}
+
+/** Lado de la retícula en grados: ~1.1 km en México. */
+const PASO_RETICULA = 0.01;
+
+/**
+ * Agrupa coordenadas en celdas para dibujar un mapa de calor sin mapa de fondo.
+ *
+ * shortcut: retícula fija de 0.01°, sirve para periodos regionales; un periodo nacional
+ * deja miles de celdas de una sola captura y pediría un paso proporcional a la extensión.
+ */
+export function construirMapaGeo(
+  puntos: ReadonlyArray<{ latitud: number; longitud: number }>,
+  totalCapturas: number,
+): MapaGeo {
+  const celdas = new Map<string, CeldaGeo>();
+  let conGps = 0;
+  for (const punto of puntos) {
+    if (!Number.isFinite(punto.latitud) || !Number.isFinite(punto.longitud)) continue;
+    conGps += 1;
+    const latitud = redondearAReticula(punto.latitud);
+    const longitud = redondearAReticula(punto.longitud);
+    const clave = `${latitud},${longitud}`;
+    const celda = celdas.get(clave);
+    if (celda) celda.capturas += 1;
+    else celdas.set(clave, { latitud, longitud, capturas: 1 });
+  }
+  return { celdas: [...celdas.values()], conGps, total: totalCapturas };
+}
+
+function redondearAReticula(grados: number): number {
+  return Number((Math.round(grados / PASO_RETICULA) * PASO_RETICULA).toFixed(4));
+}
+
 /** Los datos de las gráficas del reporte. */
 export interface GraficasReporte {
   /** Viajes descartados, agrupados por motivo. */
@@ -51,6 +100,8 @@ export interface GraficasReporte {
   capturasPorHora: PuntoSerie[];
   /** GB acumulados de evidencia por día del periodo. */
   gbAcumulados: PuntoSerie[];
+  /** Mapa de calor de las coordenadas de captura. */
+  mapaGeo: MapaGeo;
 }
 
 /** Tope de documentos por lectura de métricas (reportes y medios, cada una por periodo). */
