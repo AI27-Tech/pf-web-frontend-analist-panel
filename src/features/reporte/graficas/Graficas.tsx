@@ -15,6 +15,7 @@ import {
 import type { GraficasReporte } from '@/lib/datos/metricas';
 
 import { PanelGrafica } from './PanelGrafica';
+import { CONTORNO_MEXICO } from './contornoMexico';
 import { COLORES, ESTILO_TOOLTIP } from './tema';
 
 /**
@@ -143,6 +144,85 @@ export function GraficaGbAcumulados({ datos }: { datos: GraficasReporte['gbAcumu
             />
           </AreaChart>
         </ResponsiveContainer>
+      )}
+    </PanelGrafica>
+  );
+}
+
+/** Ventana geográfica del mapa: México y un poco de margen. Grados = unidades del SVG. */
+const LIMITES_MEXICO = { oeste: -118.5, este: -86, sur: 14, norte: 33 };
+
+function proyectarX(longitud: number): number {
+  return longitud - LIMITES_MEXICO.oeste;
+}
+
+function proyectarY(latitud: number): number {
+  return LIMITES_MEXICO.norte - latitud;
+}
+
+/** Contorno del país ya proyectado, como un único `path`. Se calcula una sola vez. */
+const CONTORNO_PROYECTADO = CONTORNO_MEXICO.map((anillo) => {
+  const puntos = anillo.map(
+    ([longitud, latitud]) => `${proyectarX(longitud).toFixed(2)},${proyectarY(latitud).toFixed(2)}`,
+  );
+  return `M${puntos.join('L')}Z`;
+}).join('');
+
+/**
+ * Mapa de calor de las coordenadas de captura sobre el contorno de México: cada celda de
+ * la retícula es un círculo cuyo radio crece con las capturas que contiene.
+ *
+ * Es una demo de viabilidad: enseña si las coordenadas alcanzan y cómo se ven, no un
+ * recorrido. Un mapa con calles pide un proveedor de tiles, que no está decidido. Se dibuja
+ * en SVG propio y no en recharts porque ahí los ejes se estiran a la tarjeta y el país
+ * saldría deformado.
+ */
+export function GraficaMapaCalorGeo({ datos }: { datos: GraficasReporte['mapaGeo'] }) {
+  const { celdas, conGps, total } = datos;
+  const ancho = LIMITES_MEXICO.este - LIMITES_MEXICO.oeste;
+  const alto = LIMITES_MEXICO.norte - LIMITES_MEXICO.sur;
+  const maximo = Math.max(1, ...celdas.map((celda) => celda.capturas));
+  // Radio en grados: entre ~10 km para una sola captura y ~60 km para la celda más llena.
+  const radio = (capturas: number) => 0.09 + 0.45 * Math.sqrt(capturas / maximo);
+
+  return (
+    <PanelGrafica
+      titulo="Mapa de calor de capturas"
+      subtitulo={`GPS de captura sobre México · ${conGps} de ${total} capturas con coordenadas`}
+      alto={300}
+    >
+      {celdas.length === 0 ? (
+        <GraficaVacia mensaje="No hay capturas con GPS en el periodo." />
+      ) : (
+        <svg
+          viewBox={`0 0 ${ancho} ${alto}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="h-full w-full"
+          role="img"
+          aria-label={`${conGps} capturas con GPS en ${celdas.length} zonas del periodo`}
+        >
+          <path
+            d={CONTORNO_PROYECTADO}
+            fill={COLORES.superficie}
+            stroke={COLORES.borde}
+            strokeWidth={0.05}
+            strokeLinejoin="round"
+          />
+          {celdas.map((celda) => (
+            <circle
+              key={`${celda.latitud},${celda.longitud}`}
+              cx={proyectarX(celda.longitud)}
+              cy={proyectarY(celda.latitud)}
+              r={radio(celda.capturas)}
+              fill={COLORES.accent}
+              fillOpacity={0.45}
+            >
+              <title>
+                {`${celda.capturas} ${celda.capturas === 1 ? 'captura' : 'capturas'} · ${celda.latitud}, ${celda.longitud}`}
+              </title>
+            </circle>
+          ))}
+        </svg>
       )}
     </PanelGrafica>
   );

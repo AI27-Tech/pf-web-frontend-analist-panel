@@ -2,6 +2,35 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:09 17:59
+
+**Resumen:** El reporte gana un mapa de calor de las coordenadas de captura sobre el contorno de México, al final de la banda de gráficas. Es una demo de viabilidad: muestra dónde se captó evidencia y cuántas capturas cayeron en cada zona, no el recorrido de la unidad.
+
+**Cambios:**
+
+- `lib/datos/metricas.ts`: tipos `CeldaGeo` y `MapaGeo`, `construirMapaGeo()` (retícula fija de 0.01°) y el campo `graficas.mapaGeo`.
+- `lib/datos/metricasFirestore.ts`: `MedioLite` lleva `gps` (contrato `lat`/`lng` de Echo) y el mapa usa una lectura de `medios` del periodo completo, porque `metricas_diarias` no guarda coordenadas. Las gráficas por hora y de GB siguen usando sólo los días leídos directo.
+- `lib/datos/metricasMock.ts`: puntos sintéticos deterministas alrededor de CDMX para que la demo se vea en modo mock.
+- `features/reporte/graficas/Graficas.tsx`: `GraficaMapaCalorGeo` en SVG propio sobre proyección equirectangular, con el país como fondo; recharts deformaba el contorno al estirar los ejes.
+- `features/reporte/graficas/contornoMexico.ts`: contorno de México en 265 puntos, de Natural Earth 1:50m (dominio público), simplificado con Douglas-Peucker.
+- `ReporteSection.tsx` pide `conMedios: true` y pasa `mapaGeo` a `GraficasReporteSection`.
+- Pruebas de `construirMapaGeo` (agrupa, separa, ignora coordenadas no finitas) y ajuste de dos pruebas de `metricasFirestore` al nuevo número de lecturas.
+- **Verificación:** 343 pruebas en 41 archivos, typecheck, ESLint y Prettier en verde.
+
+**Archivos modificados:**
+
+- `src/lib/datos/metricas.ts`
+- `src/lib/datos/metricas.test.ts`
+- `src/lib/datos/metricasFirestore.ts`
+- `src/lib/datos/metricasFirestore.test.ts`
+- `src/lib/datos/metricasMock.ts`
+- `src/features/reporte/graficas/Graficas.tsx`
+- `src/features/reporte/graficas/contornoMexico.ts`
+- `src/features/reporte/graficas/tema.ts`
+- `src/features/reporte/GraficasReporteSection.tsx`
+- `src/features/reporte/ReporteSection.tsx`
+- `CHANGELOG.md`
+
 ## 2026:12:07 18:18
 
 **Resumen:** El botón «Exportar CSV» abre ahora el menú de reportes y el viejo botón «Reportes» desaparece. El menú queda ordenado así: envíos en general, envío por Shipment ID, unidades en general (la antigua descarga directa), unidad individual y actividad por día. El nuevo reporte por Shipment ID descarga una fila por validación (foto o audio), sin seguimientos descartados, con unidad, coordenadas y fecha de captura.
