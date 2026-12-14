@@ -2,9 +2,8 @@
  * Lista de envíos (tab «Envíos»): derivación pura de los renglones de la lista.
  *
  * Un renglón cruza el documento del envío (`envios/{shipmentId}`) con sus conteos del
- * periodo, que salen de `estadisticasDeEnvios` sobre el registro por viaje del dashboard:
- * la tab y el CSV «Envíos del periodo» comparten el mismo criterio y no pueden divergir.
- * Un envío sin actividad en el periodo aparece con conteos en cero.
+ * periodo, que llegan de las estadísticas ya calculadas de la pantalla. Un envío sin
+ * actividad en el periodo aparece con conteos en cero.
  */
 
 import { fechaLocalDe, type RangoFechas } from '@/lib/formato/fechas';
