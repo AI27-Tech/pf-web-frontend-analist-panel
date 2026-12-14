@@ -4,7 +4,8 @@ import { Download, Info, Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { obtenerValidacionesEnvio } from '@/lib/datos/envios';
-import { listarMedios, listarMediosDeCustodioEnPeriodo } from '@/lib/datos/medios';
+import { listarMediosParaConcentrado, listarMediosDeCustodioEnPeriodo } from '@/lib/datos/medios';
+import { obtenerDetalleViajes, TOPE_LECTURA_METRICAS } from '@/lib/datos/metricas';
 import type { Envio, EstadisticaCustodio, FilaViaje } from '@/lib/datos/tipos';
 import type { RangoFechas } from '@/lib/formato/fechas';
 
@@ -102,9 +103,9 @@ export function ReportesModal({
   const [estadoUnidades, setEstadoUnidades] = useState<'inactivo' | 'cargando' | 'error'>(
     'inactivo',
   );
-  const [estadoConcentrado, setEstadoConcentrado] = useState<
-    'inactivo' | 'cargando' | 'error' | 'recortado'
-  >('inactivo');
+  const [estadoConcentrado, setEstadoConcentrado] = useState<'inactivo' | 'cargando' | 'error'>(
+    'inactivo',
+  );
 
   // Con una unidad ya elegida se muestran todas, para poder cambiarla sin borrar el texto.
   const opciones = buscarUnidades(porCustodio, uid === '' ? texto : '');
@@ -158,18 +159,19 @@ export function ReportesModal({
     descargarCsv(nombreArchivoReporte(prefijo, rango), csv);
   }
 
-  // Una sola lectura de los archivos del periodo, cruzada en memoria con los viajes y los
-  // envíos que ya trae la pantalla. Leer por envío costaría una consulta por cada uno.
   async function descargarConcentrado(): Promise<void> {
     if (!porViaje || !envios.isSuccess) return;
     setEstadoConcentrado('cargando');
     try {
-      const { medios, recortado } = await listarMedios({ desde, hasta });
+      const [medios, viajes] = await Promise.all([
+        listarMediosParaConcentrado(rango),
+        porViaje.length >= TOPE_LECTURA_METRICAS ? obtenerDetalleViajes(rango, true) : porViaje,
+      ]);
       descargar(
         'validaciones_envios_periodo',
-        concentradoValidacionesACsv(filasConcentradoValidaciones(porViaje, medios, envios.data)),
+        concentradoValidacionesACsv(filasConcentradoValidaciones(viajes, medios, envios.data)),
       );
-      setEstadoConcentrado(recortado ? 'recortado' : 'inactivo');
+      setEstadoConcentrado('inactivo');
     } catch {
       setEstadoConcentrado('error');
     }
@@ -276,12 +278,6 @@ export function ReportesModal({
         {estadoConcentrado === 'error' && (
           <p role="alert" className="text-xs text-red-400">
             No se pudo generar el reporte. Intenta de nuevo.
-          </p>
-        )}
-        {estadoConcentrado === 'recortado' && (
-          <p role="alert" className="text-xs text-amber-400">
-            El periodo tiene más archivos de los que se pueden leer de una vez: el reporte incluye
-            los más recientes y le faltan los más antiguos. Prueba con un periodo más corto.
           </p>
         )}
       </ItemReporte>

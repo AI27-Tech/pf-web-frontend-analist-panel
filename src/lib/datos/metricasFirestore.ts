@@ -36,6 +36,7 @@ import { firestore } from '@/lib/firebase/cliente';
 
 import { alcanceLectura } from './accesoPanel';
 import { obtenerNombresCustodios } from './custodios';
+import { leerPeriodoCompleto } from './lecturaConcentrado';
 import { TOPE_LECTURA_METRICAS, construirMapaGeo, folioDePeriodo } from './metricas';
 import type {
   EstadisticasReporte,
@@ -754,15 +755,19 @@ export async function obtenerMetricasFirestore(
 }
 
 /** Registro por viaje bajo demanda, con los nombres resueltos como en el paquete completo. */
-export async function obtenerDetalleViajesFirestore(periodo: RangoFechas): Promise<FilaViaje[]> {
-  const clienteId = await alcanceLectura();
-  const lectura = await traerReportes(periodo, clienteId);
-  const respaldo = new Map(lectura.datos.map((r) => [r.custodioUid, r.custodioCorreo]));
+export async function obtenerDetalleViajesFirestore(
+  periodo: RangoFechas,
+  completo = false,
+): Promise<FilaViaje[]> {
+  const reportes = completo
+    ? (await leerPeriodoCompleto('reportes', periodo, aReporteLite)).reverse()
+    : (await traerReportes(periodo, await alcanceLectura())).datos;
+  const respaldo = new Map(reportes.map((r) => [r.custodioUid, r.custodioCorreo]));
   const nombres = await obtenerNombresCustodios(
-    lectura.datos.map((r) => r.custodioUid),
+    reportes.map((r) => r.custodioUid),
     respaldo,
   );
-  return agruparPorViaje(lectura.datos, nombres);
+  return agruparPorViaje(reportes, nombres);
 }
 
 /**

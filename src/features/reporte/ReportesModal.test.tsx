@@ -22,8 +22,14 @@ vi.mock('./exportarCsv', async (importOriginal) => {
 const listarMedios = vi.fn();
 const listarMediosDeCustodioEnPeriodo = vi.fn();
 vi.mock('@/lib/datos/medios', () => ({
-  listarMedios: (...args: unknown[]) => listarMedios(...args),
+  listarMediosParaConcentrado: (...args: unknown[]) => listarMedios(...args),
   listarMediosDeCustodioEnPeriodo: (...args: unknown[]) => listarMediosDeCustodioEnPeriodo(...args),
+}));
+
+const obtenerDetalleCompleto = vi.fn();
+vi.mock('@/lib/datos/metricas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/datos/metricas')>()),
+  obtenerDetalleViajes: (...args: unknown[]) => obtenerDetalleCompleto(...args),
 }));
 
 const obtenerValidacionesEnvio = vi.fn();
@@ -99,7 +105,7 @@ describe('ReportesModal', () => {
       name: 'Descargar validaciones de los envíos',
     });
     const actividad = screen.getByRole('button', { name: 'Descargar actividad por día' });
-    listarMedios.mockResolvedValue({ medios: [], recortado: false });
+    listarMedios.mockResolvedValue([]);
     await userEvent.click(concentrado);
     await userEvent.click(actividad);
     expect(descargarCsv).not.toHaveBeenCalled();
@@ -141,75 +147,86 @@ describe('ReportesModal', () => {
     ]);
   });
 
-  it('el reporte de envíos descarga el concentrado de validaciones del periodo', async () => {
-    const medio: Medio = {
-      id: 'm1',
-      viajeId: 'v1',
-      tipo: 'FOTO',
-      etiquetas: [],
-      rutaOriginal: '',
-      rutaMiniatura: null,
-      capturadoEn: new Date('2026-09-01T10:00:00Z'),
-      recibidoEn: null,
-      ubicacion: {
-        latitud: 19.4295154,
-        longitud: -99.2059598,
-        precisionMetros: 10,
-        antiguedadMs: 0,
-      },
-      ubicacionTexto: null,
-      comentario: null,
-      bytes: 0,
-      duracionMs: null,
-      placas: '042',
-      custodioUid: 'u1',
-      custodioNombre: 'Ana',
-      fechaLocal: '2026-09-01',
-    };
-    const porViaje: FilaViaje[] = [
-      {
-        id: 'v1',
+  it.each([1, 5000])(
+    'exporta también las validaciones fuera de la muestra del tablero (%i viajes cargados)',
+    async (cantidad) => {
+      const medio: Medio = {
+        id: 'm1',
+        viajeId: 'v1',
+        tipo: 'FOTO',
+        etiquetas: [],
+        rutaOriginal: '',
+        rutaMiniatura: null,
+        capturadoEn: new Date('2026-09-01T10:00:00Z'),
+        recibidoEn: null,
+        ubicacion: {
+          latitud: 19.4295154,
+          longitud: -99.2059598,
+          precisionMetros: 10,
+          antiguedadMs: 0,
+        },
+        ubicacionTexto: null,
+        comentario: null,
+        bytes: 0,
+        duracionMs: null,
         placas: '042',
-        custodios: [{ uid: 'u1', nombre: 'Ana' }],
+        custodioUid: 'u1',
+        custodioNombre: 'Ana',
         fechaLocal: '2026-09-01',
-        fotos: 1,
-        audios: 0,
-        ciclo: 'CERRADO',
-        hayNovedad: false,
-        shipmentId: 'S-100',
-      },
-    ];
-    const envios: Envio[] = [
-      {
-        shipmentId: 'S-100',
-        clienteId: 'Colgate',
-        numeroEconomico: '042',
-        lineaTransportista: 'Transportes del Norte',
-        bitacoraLegacyId: 'AB0000001',
-        registradoPor: 'checklist@colgate.mx',
-        createdAtServer: null,
-        vigente: true,
-      },
-    ];
-    listarMedios.mockResolvedValue({ medios: [medio], recortado: false });
-    const usuario = userEvent.setup();
-    renderizar(undefined, { cargarViajes: async () => porViaje, cargarEnvios: async () => envios });
+      };
+      const porViaje: FilaViaje[] = [
+        {
+          id: 'v1',
+          placas: '042',
+          custodios: [{ uid: 'u1', nombre: 'Ana' }],
+          fechaLocal: '2026-09-01',
+          fotos: 1,
+          audios: 0,
+          ciclo: 'CERRADO',
+          hayNovedad: false,
+          shipmentId: 'S-100',
+        },
+      ];
+      const envios: Envio[] = [
+        {
+          shipmentId: 'S-100',
+          clienteId: 'Colgate',
+          numeroEconomico: '042',
+          lineaTransportista: 'Transportes del Norte',
+          bitacoraLegacyId: 'AB0000001',
+          registradoPor: 'checklist@colgate.mx',
+          createdAtServer: null,
+          vigente: true,
+        },
+      ];
+      listarMedios.mockResolvedValue([medio]);
+      obtenerDetalleCompleto.mockResolvedValue(porViaje);
+      const muestra =
+        cantidad === 1
+          ? porViaje
+          : Array.from({ length: cantidad }, (_, i) => ({ ...porViaje[0]!, id: `otro-${i}` }));
+      const usuario = userEvent.setup();
+      renderizar(undefined, {
+        cargarViajes: async () => muestra,
+        cargarEnvios: async () => envios,
+      });
 
-    const boton = screen.getByRole('button', { name: 'Descargar validaciones de los envíos' });
-    await waitFor(() => expect(boton).toBeEnabled());
-    await usuario.click(boton);
+      const boton = screen.getByRole('button', { name: 'Descargar validaciones de los envíos' });
+      await waitFor(() => expect(boton).toBeEnabled());
+      await usuario.click(boton);
 
-    await waitFor(() =>
-      expect(listarMedios).toHaveBeenCalledWith({ desde: '2026-09-01', hasta: '2026-09-04' }),
-    );
-    expect(descargarCsv).toHaveBeenCalledWith(
-      'validaciones_envios_periodo_2026-09-01_2026-09-04.csv',
-      'Envio ID,Número Económico,Línea transportista,Unidad que tomó la validación,Tipo de validación,Fecha y hora de la validación,Coordenadas\r\nS-100,042,Transportes del Norte,Ana,Foto,2026-09-01 04:00:00,"19.4295154, -99.2059598"',
-    );
-  });
+      await waitFor(() =>
+        expect(listarMedios).toHaveBeenCalledWith({ desde: '2026-09-01', hasta: '2026-09-04' }),
+      );
+      expect(descargarCsv).toHaveBeenCalledWith(
+        'validaciones_envios_periodo_2026-09-01_2026-09-04.csv',
+        'Envio ID,Número Económico,Línea transportista,Unidad que tomó la validación,Tipo de validación,Fecha y hora de la validación,Coordenadas\r\nS-100,042,Transportes del Norte,Ana,Foto,2026-09-01 04:00:00,"19.4295154, -99.2059598"',
+      );
+    },
+  );
 
-  it('avisa si el concentrado se recorta y no descarga un CSV incompleto sin aviso', async () => {
-    listarMedios.mockResolvedValue({ medios: [], recortado: true });
+  it('si falla una página no descarga un archivo parcial y permite reintentar', async () => {
+    listarMedios.mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValueOnce([]);
     const usuario = userEvent.setup();
     renderizar();
 
@@ -217,9 +234,10 @@ describe('ReportesModal', () => {
     await waitFor(() => expect(boton).toBeEnabled());
     await usuario.click(boton);
 
-    expect(
-      await screen.findByText(/el periodo tiene más archivos de los que se pueden leer/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo generar el reporte.');
+    expect(descargarCsv).not.toHaveBeenCalled();
+    await usuario.click(boton);
+    await waitFor(() => expect(descargarCsv).toHaveBeenCalledTimes(1));
   });
 
   it('Unidades en general conserva la descarga del viejo Exportar CSV', async () => {
