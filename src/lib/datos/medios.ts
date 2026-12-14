@@ -16,6 +16,7 @@ import { firestore, storage } from '@/lib/firebase/cliente';
 import type { RangoFechas } from '@/lib/formato/fechas';
 import { alcanceLectura } from './accesoPanel';
 import { enriquecerMediosConNombres } from './custodios';
+import { leerPeriodoCompleto } from './lecturaConcentrado';
 
 import type { FiltrosMedio, Medio } from './tipos';
 
@@ -183,11 +184,19 @@ export async function listarMedios(filtros: FiltrosMedio): Promise<MediosDelPeri
 
   // Más reciente primero, con `id` de desempate para que el orden sea determinista. La
   // consulta no fija el orden dentro de un mismo día.
-  medios.sort(
-    (a, b) =>
-      b.capturadoEn.getTime() - a.capturadoEn.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
+  medios.sort(compararPorCaptura);
   return { medios, recortado };
+}
+
+function compararPorCaptura(a: Medio, b: Medio): number {
+  return (
+    b.capturadoEn.getTime() - a.capturadoEn.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
+
+export async function listarMediosParaConcentrado(rango: RangoFechas): Promise<Medio[]> {
+  const medios = await leerPeriodoCompleto('medios', rango, aMedio);
+  return (await enriquecerMediosConNombres(medios)).sort(compararPorCaptura);
 }
 
 /**

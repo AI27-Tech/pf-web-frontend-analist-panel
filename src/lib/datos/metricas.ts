@@ -167,9 +167,11 @@ export function obtenerMetricas(
 
 /** Registro por viaje, separado del paquete agregado para cargarlo sólo cuando la
  *  pantalla necesita detalle (filtros, actividad, tabla o exportación). */
-export function obtenerDetalleViajes(periodo: RangoFechas): Promise<FilaViaje[]> {
+export function obtenerDetalleViajes(periodo: RangoFechas, completo = false): Promise<FilaViaje[]> {
   if (usarMock) return obtenerMetricasMock(periodo).then((m) => m.porViaje);
-  return import('./metricasFirestore').then((m) => m.obtenerDetalleViajesFirestore(periodo));
+  return import('./metricasFirestore').then((m) =>
+    m.obtenerDetalleViajesFirestore(periodo, completo),
+  );
 }
 
 /**
