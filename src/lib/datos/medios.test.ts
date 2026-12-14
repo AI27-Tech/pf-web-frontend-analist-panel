@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // mapper contra un documento con la forma real del contrato.
 const whereMock = vi.fn((campo: string, op: string, valor: unknown) => ({ campo, op, valor }));
 const getDocsMock = vi.fn();
+const getDocsFromServerMock = vi.fn();
 const orderByMock = vi.fn((campo: string, dir: string) => ({ campo, dir }));
 const startAfterMock = vi.fn((cursor: unknown) => ({ cursor }));
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => ({})),
   getDocs: (...args: unknown[]) => getDocsMock(...args),
+  getDocsFromServer: (...args: unknown[]) => getDocsFromServerMock(...args),
   limit: vi.fn(() => ({})),
   orderBy: (campo: string, dir: string) => orderByMock(campo, dir),
   query: vi.fn((_col: unknown, ...constraints: unknown[]) => ({ constraints })),
@@ -27,12 +29,14 @@ vi.mock('./custodios', () => ({
 }));
 
 import { getDownloadURL } from 'firebase/storage';
+import { alcanceLectura } from './accesoPanel';
 
 import {
   aMedio,
   listarMedios,
   listarMediosDeCustodioEnPeriodo,
   listarMediosDelViaje,
+  listarMediosParaConcentrado,
   urlMiniatura,
   urlOriginal,
 } from './medios';
@@ -64,6 +68,7 @@ beforeEach(() => {
   startAfterMock.mockClear();
   orderByMock.mockClear();
   getDocsMock.mockReset();
+  getDocsFromServerMock.mockReset();
 });
 
 describe('aMedio (mapper)', () => {
@@ -223,6 +228,44 @@ describe('listarMedios (galería)', () => {
     const { medios } = await listarMedios({ desde: '', hasta: '' });
 
     expect(medios.map((m) => m.id)).toEqual(['tarde', 'temprano']);
+  });
+});
+
+describe('medios del concentrado', () => {
+  const rango = { desde: '2026-09-23', hasta: '2026-09-23' };
+
+  it('incluye las capturas posteriores al archivo 2000, incluso en un solo día', async () => {
+    vi.mocked(alcanceLectura).mockResolvedValueOnce('Colgate');
+    const documentos = Array.from({ length: 2001 }, (_, i) => ({ ...docReal(), id: `m-${i}` }));
+    for (let i = 0; i < documentos.length; i += 500) {
+      getDocsFromServerMock.mockResolvedValueOnce({ docs: documentos.slice(i, i + 500) });
+    }
+
+    const medios = await listarMediosParaConcentrado(rango);
+
+    expect(whereMock.mock.calls).toEqual([
+      ['clienteId', '==', 'Colgate'],
+      ['fechaLocal', '>=', rango.desde],
+      ['fechaLocal', '<=', rango.hasta],
+    ]);
+    expect(new Set(medios.map((medio) => medio.id))).toEqual(
+      new Set(documentos.map((doc) => doc.id)),
+    );
+    expect(medios).toHaveLength(2001);
+    expect(startAfterMock.mock.calls.map(([cursor]) => cursor)).toEqual([
+      documentos[499],
+      documentos[999],
+      documentos[1499],
+      documentos[1999],
+    ]);
+  });
+
+  it('rechaza la lectura completa si falla una página posterior', async () => {
+    getDocsFromServerMock
+      .mockResolvedValueOnce({ docs: Array.from({ length: 500 }, () => docReal()) })
+      .mockRejectedValueOnce(new Error('Sin conexión'));
+
+    await expect(listarMediosParaConcentrado(rango)).rejects.toThrow('Sin conexión');
   });
 });
 

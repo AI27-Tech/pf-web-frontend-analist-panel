@@ -171,8 +171,8 @@ export function ReporteSection({ envio }: ReporteSectionProps) {
           onClose={() => setReportesAbiertos(false)}
           rango={rango}
           porCustodio={datos.porCustodio}
-          porViaje={porViaje}
-          envios={envios.data ?? []}
+          detalle={detalle}
+          envios={envios}
           custodioInicial={filtro.custodio}
           onExportarUnidades={exportarUnidades}
         />
