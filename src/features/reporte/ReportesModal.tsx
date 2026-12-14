@@ -1,21 +1,20 @@
 import { Button, FormField, Input, Modal } from '@ai27-tech/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Download, Info, Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { obtenerValidacionesEnvio } from '@/lib/datos/envios';
-import { listarMediosDeCustodioEnPeriodo } from '@/lib/datos/medios';
+import { listarMedios, listarMediosDeCustodioEnPeriodo } from '@/lib/datos/medios';
 import type { Envio, EstadisticaCustodio, FilaViaje } from '@/lib/datos/tipos';
 import type { RangoFechas } from '@/lib/formato/fechas';
 
-import { estadisticasDeEnvios } from './agregadosEnvios';
 import { buscarUnidades } from './buscarUnidades';
 import { descargarCsv, sanearParaArchivo } from './exportarCsv';
 import { GraficaArchivosPorDia, GraficaViajesPorDia } from './graficas/GraficasReportes';
 import {
   actividadPorDiaACsv,
-  enviosPeriodoACsv,
-  filasCsvDeEnvios,
+  concentradoValidacionesACsv,
+  filasConcentradoValidaciones,
   nombreArchivoReporte,
   reporteUnidadACsv,
   validacionesEnvioACsv,
@@ -35,9 +34,8 @@ export interface ReportesModalProps {
   onClose: () => void;
   rango: RangoFechas;
   porCustodio: EstadisticaCustodio[];
-  porViaje: FilaViaje[];
-  /** Envíos del rol, para resolver el número económico del CSV de envíos. */
-  envios: Envio[];
+  detalle: UseQueryResult<FilaViaje[]>;
+  envios: UseQueryResult<Envio[]>;
   /** `uid` del custodio filtrado en la página; preselecciona la unidad del reporte. */
   custodioInicial: string | null;
   /** Descarga el antiguo «Exportar CSV»: una fila por seguimiento del periodo. */
@@ -85,7 +83,7 @@ export function ReportesModal({
   onClose,
   rango,
   porCustodio,
-  porViaje,
+  detalle,
   envios,
   custodioInicial,
   onExportarUnidades,
@@ -104,6 +102,9 @@ export function ReportesModal({
   const [estadoUnidades, setEstadoUnidades] = useState<'inactivo' | 'cargando' | 'error'>(
     'inactivo',
   );
+  const [estadoConcentrado, setEstadoConcentrado] = useState<
+    'inactivo' | 'cargando' | 'error' | 'recortado'
+  >('inactivo');
 
   // Con una unidad ya elegida se muestran todas, para poder cambiarla sin borrar el texto.
   const opciones = buscarUnidades(porCustodio, uid === '' ? texto : '');
@@ -139,8 +140,9 @@ export function ReportesModal({
     () => archivosPorDia(archivos.data?.medios ?? [], { desde, hasta }),
     [archivos.data, desde, hasta],
   );
+  const porViaje = detalle.isSuccess ? detalle.data : undefined;
   const serieViajes = useMemo(
-    () => viajesPorDia(porViaje, { desde, hasta }),
+    () => porViaje && viajesPorDia(porViaje, { desde, hasta }),
     [porViaje, desde, hasta],
   );
 
@@ -154,6 +156,23 @@ export function ReportesModal({
 
   function descargar(prefijo: string, csv: string): void {
     descargarCsv(nombreArchivoReporte(prefijo, rango), csv);
+  }
+
+  // Una sola lectura de los archivos del periodo, cruzada en memoria con los viajes y los
+  // envíos que ya trae la pantalla. Leer por envío costaría una consulta por cada uno.
+  async function descargarConcentrado(): Promise<void> {
+    if (!porViaje || !envios.isSuccess) return;
+    setEstadoConcentrado('cargando');
+    try {
+      const { medios, recortado } = await listarMedios({ desde, hasta });
+      descargar(
+        'validaciones_envios_periodo',
+        concentradoValidacionesACsv(filasConcentradoValidaciones(porViaje, medios, envios.data)),
+      );
+      setEstadoConcentrado(recortado ? 'recortado' : 'inactivo');
+    } catch {
+      setEstadoConcentrado('error');
+    }
   }
 
   async function descargarValidaciones(): Promise<void> {
@@ -218,24 +237,53 @@ export function ReportesModal({
         </p>
       </div>
 
+      {(detalle.isError || envios.isError) && (
+        <div role="alert" className="mt-3 text-sm">
+          No se pudieron cargar todos los datos del periodo.{' '}
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (detalle.isError) void detalle.refetch();
+              if (envios.isError) void envios.refetch();
+            }}
+          >
+            Reintentar carga
+          </Button>
+        </div>
+      )}
+
       <ItemReporte
-        titulo="Reporte de envíos en general"
-        descripcion="Una fila por envío: Shipment ID, hora de inicio, número económico, quién lo registró, cantidad de seguimientos, total de validaciones y las unidades que le hicieron seguimiento. Los seguimientos sin envío no se incluyen."
+        titulo="Reporte de envíos"
+        descripcion="Una fila por validación (foto o audio) de los envíos del periodo: Envío ID, número económico, línea transportista, unidad que tomó la validación, tipo, fecha y hora de captura y coordenadas. Los seguimientos sin envío y los descartados no se incluyen."
       >
         <div>
           <Button
             variant="outline"
-            onClick={() =>
-              descargar(
-                'envios_periodo',
-                enviosPeriodoACsv(filasCsvDeEnvios(estadisticasDeEnvios(porViaje), envios)),
-              )
-            }
+            disabled={!detalle.isSuccess || !envios.isSuccess || estadoConcentrado === 'cargando'}
+            onClick={() => void descargarConcentrado()}
             startIcon={<Download size={16} strokeWidth={1.75} />}
           >
-            Descargar envíos del periodo
+            {estadoConcentrado === 'cargando'
+              ? 'Generando…'
+              : 'Descargar validaciones de los envíos'}
           </Button>
         </div>
+        {(detalle.isPending || envios.isPending) && (
+          <p role="status" className="text-text-muted text-xs">
+            Cargando datos del concentrado…
+          </p>
+        )}
+        {estadoConcentrado === 'error' && (
+          <p role="alert" className="text-xs text-red-400">
+            No se pudo generar el reporte. Intenta de nuevo.
+          </p>
+        )}
+        {estadoConcentrado === 'recortado' && (
+          <p role="alert" className="text-xs text-amber-400">
+            El periodo tiene más archivos de los que se pueden leer de una vez: el reporte incluye
+            los más recientes y le faltan los más antiguos. Prueba con un periodo más corto.
+          </p>
+        )}
       </ItemReporte>
 
       <ItemReporte
@@ -406,11 +454,19 @@ export function ReportesModal({
         titulo="Actividad por día"
         descripcion="Seguimientos, evidencia y números económicos activos de cada día del periodo, incluidos los días sin actividad."
       >
-        <GraficaViajesPorDia datos={serieViajes} />
+        {serieViajes && <GraficaViajesPorDia datos={serieViajes} />}
+        {detalle.isPending && (
+          <p role="status" className="text-text-muted text-xs">
+            Cargando actividad…
+          </p>
+        )}
         <div>
           <Button
             variant="outline"
-            onClick={() => descargar('actividad_por-dia', actividadPorDiaACsv(porViaje, rango))}
+            disabled={!porViaje}
+            onClick={() =>
+              porViaje && descargar('actividad_por-dia', actividadPorDiaACsv(porViaje, rango))
+            }
             startIcon={<Download size={16} strokeWidth={1.75} />}
           >
             Descargar actividad por día

@@ -2,6 +2,17 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:14 12:33
+
+**Resumen:** «Reporte de envíos» pasa a ser un concentrado de validaciones: una fila por foto o audio de los envíos del periodo, con las siete columnas pedidas. Sustituye al CSV de envíos agrupados.
+
+**Cambios:**
+
+- `features/reporte/reportesCsv.ts`: `celdasDeValidacion` comparte tipo, unidad, fecha y coordenadas entre el reporte por Envío ID y el concentrado; `filasConcentradoValidaciones` cruza viajes, medios y envíos; `concentradoValidacionesACsv` escribe las siete columnas. Los seguimientos sin envío y los descartados quedan fuera.
+- `features/reporte/ReportesModal.tsx`: el botón del reporte lee los medios del periodo al descargar y avisa si la lectura se recorta por el tope, igual que el reporte de unidad.
+- El concentrado espera a que carguen seguimientos y envíos. «Actividad por día» espera solo los seguimientos. Si una lectura falla, se puede reintentar desde el modal sin descargar cifras incompletas.
+- Cambios compartidos de celda no alteran el CSV por Envío ID: conserva sus cuatro columnas y su orden.
+
 ## 2026:12:09 17:59
 
 **Resumen:** El reporte gana un mapa de calor de las coordenadas de captura sobre el contorno de México, al final de la banda de gráficas. Es una demo de viabilidad: muestra dónde se captó evidencia y cuántas capturas cayeron en cada zona, no el recorrido de la unidad.

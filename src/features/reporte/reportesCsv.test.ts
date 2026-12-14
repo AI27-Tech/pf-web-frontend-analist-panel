@@ -12,7 +12,9 @@ import { SIN_ENVIO } from './agregadosEnvios';
 import {
   actividadPorDiaACsv,
   actividadPorUnidadACsv,
+  concentradoValidacionesACsv,
   enviosPeriodoACsv,
+  filasConcentradoValidaciones,
   filasCsvDeEnvios,
   nombreArchivoReporte,
   rankingNumerosEconomicosACsv,
@@ -464,5 +466,76 @@ describe('validacionesEnvioACsv', () => {
     expect(lineas(validacionesEnvioACsv([]))).toEqual([
       'Unidad,Tipo de validación,Coordenadas,Fecha',
     ]);
+  });
+});
+
+describe('concentrado de validaciones del periodo', () => {
+  const CABECERA = [
+    'Envio ID,Número Económico,Línea transportista,Unidad que tomó la validación,Tipo de validación,Fecha y hora de la validación,Coordenadas',
+  ];
+  const envios: Envio[] = [
+    {
+      shipmentId: 'S-100',
+      clienteId: 'Colgate',
+      numeroEconomico: '042',
+      lineaTransportista: 'Transportes del Norte',
+      bitacoraLegacyId: 'AB0000001',
+      registradoPor: 'checklist@colgate.mx',
+      createdAtServer: null,
+      vigente: true,
+    },
+  ];
+
+  it('escribe una fila por validación con las siete columnas, sin sin envío ni descartados', () => {
+    const filas = filasConcentradoValidaciones(
+      [
+        viaje({ id: 'v1', shipmentId: 'S-100', custodios: [{ uid: 'a', nombre: 'Ana' }] }),
+        viaje({ id: 'v2', shipmentId: SIN_ENVIO }),
+        viaje({ id: 'v3', shipmentId: 'S-DES', ciclo: 'DESCARTADO' }),
+      ],
+      [
+        medio({ id: 'm1', viajeId: 'v1', custodioNombre: 'Ana' }),
+        medio({
+          id: 'm2',
+          viajeId: 'v1',
+          tipo: 'AUDIO',
+          custodioUid: 'a',
+          custodioNombre: '',
+          ubicacion: null,
+          capturadoEn: new Date('2026-09-01T02:30:00Z'),
+        }),
+        medio({ id: 'm3', viajeId: 'v2' }),
+        medio({ id: 'm4', viajeId: 'v3' }),
+      ],
+      envios,
+    );
+
+    expect(lineas(concentradoValidacionesACsv(filas))).toEqual([
+      ...CABECERA,
+      'S-100,042,Transportes del Norte,Ana,Foto,2026-09-01 04:00:00,"19.4295154, -99.2059598"',
+      'S-100,042,Transportes del Norte,Ana,Audio,2026-08-31 20:30:00,',
+    ]);
+  });
+
+  it('conserva el envío si su documento no existe y nunca expone el uid', () => {
+    const filas = filasConcentradoValidaciones(
+      [
+        viaje({
+          id: 'v1',
+          shipmentId: 'S-404',
+          custodios: [{ uid: 'uid-secreto', nombre: 'Ana' }],
+        }),
+      ],
+      [medio({ viajeId: 'v1', custodioUid: 'uid-secreto', custodioNombre: '' })],
+      [],
+    );
+    const csv = concentradoValidacionesACsv(filas);
+
+    expect(lineas(csv)[1]).toBe('S-404,,,Ana,Foto,2026-09-01 04:00:00,"19.4295154, -99.2059598"');
+    expect(csv).not.toContain('uid-secreto');
+  });
+
+  it('sin filas devuelve sólo los encabezados', () => {
+    expect(lineas(concentradoValidacionesACsv([]))).toEqual(CABECERA);
   });
 });

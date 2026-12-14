@@ -910,8 +910,8 @@ function acumularEnviosDeReportes(
       shipmentId: r.shipmentId,
       seguimientos: 0,
       validaciones: 0,
-      // La tab Envíos no muestra unidades; el CSV las obtiene de `estadisticasDeEnvios`
-      // sobre el registro por viaje del dashboard, que sí resuelve los nombres.
+      // La tab Envíos no muestra unidades; el concentrado de validaciones las resuelve
+      // aparte desde el registro por viaje del reporte, que sí trae los nombres.
       unidades: [],
     };
     entrada.seguimientos += 1;

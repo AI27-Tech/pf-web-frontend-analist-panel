@@ -466,6 +466,28 @@ function fechaDeValidacion(instante: Date): string {
 }
 
 /**
+ * Celdas comunes a una validación, sin el envío. El reporte por Shipment ID y el
+ * concentrado del periodo comparten tipo, unidad, fecha y coordenadas: si cambia el
+ * formato, cambia en los dos a la vez.
+ */
+function celdasDeValidacion(
+  unidad: string,
+  medio: Medio,
+): {
+  unidad: string;
+  tipo: string;
+  fecha: string;
+  coordenadas: string;
+} {
+  return {
+    unidad,
+    tipo: TIPO_ARCHIVO[medio.tipo],
+    fecha: fechaDeValidacion(medio.capturadoEn),
+    coordenadas: medio.ubicacion ? `${medio.ubicacion.latitud}, ${medio.ubicacion.longitud}` : '',
+  };
+}
+
+/**
  * Validaciones de un envío: una fila por archivo (medio) de cada seguimiento que no esté
  * descartado, en el orden recibido. Un descarte (`ciclo == 'DESCARTADO'`) no es una
  * validación del envío, igual que en `totalesDeEnvio`.
@@ -478,13 +500,92 @@ export function validacionesEnvioACsv(seguimientos: EnvioSeguimiento[]): string 
   const filas = seguimientos
     .filter((s) => s.ciclo !== 'DESCARTADO')
     .flatMap((s) =>
-      s.medios.map((m): CeldaCsv[] => [
-        m.custodioNombre || s.custodioCorreo,
-        TIPO_ARCHIVO[m.tipo],
-        m.ubicacion ? `${m.ubicacion.latitud}, ${m.ubicacion.longitud}` : '',
-        fechaDeValidacion(m.capturadoEn),
-      ]),
+      s.medios.map((m): CeldaCsv[] => {
+        const celdas = celdasDeValidacion(m.custodioNombre || s.custodioCorreo, m);
+        return [celdas.unidad, celdas.tipo, celdas.coordenadas, celdas.fecha];
+      }),
     );
 
   return tablaACsv(ENCABEZADOS_VALIDACIONES, filas);
+}
+
+// ---------------------------------------------------------------------------
+// Concentrado de validaciones del periodo: una fila por archivo y su envío
+// ---------------------------------------------------------------------------
+
+const ENCABEZADOS_CONCENTRADO_VALIDACIONES = [
+  'Envio ID',
+  'Número Económico',
+  'Línea transportista',
+  'Unidad que tomó la validación',
+  'Tipo de validación',
+  'Fecha y hora de la validación',
+  'Coordenadas',
+] as const;
+
+/** Una validación del concentrado: el archivo, su envío y el respaldo del nombre. */
+export interface FilaConcentradoValidaciones {
+  envioId: string;
+  numeroEconomico: string;
+  lineaTransportista: string;
+  unidad: string;
+  medio: Medio;
+}
+
+/**
+ * Cruza los viajes del periodo con los archivos leídos y los envíos del rol. Un archivo
+ * entra sólo si su seguimiento está vinculado a un envío y no está descartado; «Sin envío»
+ * no es validación de ningún envío, igual que en el reporte por Shipment ID. Si el envío
+ * se borró, el Shipment ID del seguimiento se conserva y económico y transportista quedan
+ * vacíos. La unidad es el nombre del medio, luego el del viaje; nunca el `uid`.
+ */
+export function filasConcentradoValidaciones(
+  viajes: FilaViaje[],
+  medios: Medio[],
+  envios: Envio[],
+): FilaConcentradoValidaciones[] {
+  const envioPorReporte = new Map<string, { envioId: string; custodios: FilaViaje['custodios'] }>();
+  for (const viaje of viajes) {
+    if (viaje.ciclo === 'DESCARTADO') continue;
+    if (!viaje.shipmentId || viaje.shipmentId === SIN_ENVIO) continue;
+    envioPorReporte.set(viaje.id, { envioId: viaje.shipmentId, custodios: viaje.custodios });
+  }
+  const envioPorId = new Map(envios.map((envio) => [envio.shipmentId, envio]));
+
+  const filas: FilaConcentradoValidaciones[] = [];
+  for (const medio of medios) {
+    const viaje = envioPorReporte.get(medio.viajeId);
+    if (!viaje) continue;
+    const envio = envioPorId.get(viaje.envioId);
+    filas.push({
+      envioId: viaje.envioId,
+      numeroEconomico: envio?.numeroEconomico ?? '',
+      lineaTransportista: envio?.lineaTransportista ?? '',
+      unidad:
+        medio.custodioNombre ||
+        viaje.custodios.find((custodio) => custodio.uid === medio.custodioUid)?.nombre ||
+        '',
+      medio,
+    });
+  }
+  return filas;
+}
+
+/** CSV del concentrado: una fila por validación, con la cabecera del envío repetida. */
+export function concentradoValidacionesACsv(filas: FilaConcentradoValidaciones[]): string {
+  return tablaACsv(
+    ENCABEZADOS_CONCENTRADO_VALIDACIONES,
+    filas.map((f): CeldaCsv[] => {
+      const celdas = celdasDeValidacion(f.unidad, f.medio);
+      return [
+        f.envioId,
+        f.numeroEconomico,
+        f.lineaTransportista,
+        celdas.unidad,
+        celdas.tipo,
+        celdas.fecha,
+        celdas.coordenadas,
+      ];
+    }),
+  );
 }
