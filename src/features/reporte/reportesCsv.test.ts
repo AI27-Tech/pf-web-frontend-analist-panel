@@ -486,7 +486,34 @@ describe('concentrado de validaciones del periodo', () => {
     },
   ];
 
-  it('escribe una fila por validación con las siete columnas, sin sin envío ni descartados', () => {
+  it('usa el dueño del viaje como unidad aunque otro custodio haya capturado', () => {
+    const filas = filasConcentradoValidaciones(
+      [
+        viaje({
+          id: 'v1',
+          shipmentId: 'S-100',
+          custodios: [{ uid: 'dueno', nombre: 'Dueño Viaje' }],
+        }),
+      ],
+      [
+        medio({
+          id: 'm1',
+          viajeId: 'v1',
+          custodioUid: 'capturista',
+          custodioNombre: 'Capturista',
+          ubicacion: { latitud: 19.4, longitud: -99.2, precisionMetros: 10, antiguedadMs: 0 },
+        }),
+      ],
+      envios,
+    );
+
+    expect(filas).toHaveLength(1);
+    expect(filas[0]?.unidad).toBe('Dueño Viaje');
+    expect(concentradoValidacionesACsv(filas)).toContain('Dueño Viaje');
+    expect(concentradoValidacionesACsv(filas)).not.toContain('Capturista');
+  });
+
+  it('escribe una fila por validación con las siete columnas, sin sin envío ni descartados, e incluye coordenadas (también rol cliente)', () => {
     const filas = filasConcentradoValidaciones(
       [
         viaje({ id: 'v1', shipmentId: 'S-100', custodios: [{ uid: 'a', nombre: 'Ana' }] }),
@@ -515,6 +542,25 @@ describe('concentrado de validaciones del periodo', () => {
       'S-100,042,Transportes del Norte,Ana,Foto,2026-09-01 04:00:00,"19.4295154, -99.2059598"',
       'S-100,042,Transportes del Norte,Ana,Audio,2026-08-31 20:30:00,',
     ]);
+  });
+
+  it('si el dueño no tiene nombre resuelto deja la unidad vacía y nunca expone el uid', () => {
+    const filas = filasConcentradoValidaciones(
+      [
+        viaje({
+          id: 'v1',
+          shipmentId: 'S-100',
+          custodios: [{ uid: 'uid-sin-nombre', nombre: 'uid-sin-nombre' }],
+        }),
+      ],
+      [medio({ viajeId: 'v1', custodioUid: 'otro', custodioNombre: 'Capturista' })],
+      envios,
+    );
+    const csv = concentradoValidacionesACsv(filas);
+    expect(lineas(csv)[1]).toBe(
+      'S-100,042,Transportes del Norte,,Foto,2026-09-01 04:00:00,"19.4295154, -99.2059598"',
+    );
+    expect(csv).not.toContain('uid-sin-nombre');
   });
 
   it('conserva el envío si su documento no existe y nunca expone el uid', () => {

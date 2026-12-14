@@ -8,7 +8,7 @@ Registro de cambios del proyecto Panel del analista. Las entradas más recientes
 
 **Cambios:**
 
-- `features/reporte/reportesCsv.ts`: `celdasDeValidacion` comparte tipo, unidad, fecha y coordenadas entre el reporte por Envío ID y el concentrado; `filasConcentradoValidaciones` cruza viajes, medios y envíos; `concentradoValidacionesACsv` escribe las siete columnas. Los seguimientos sin envío y los descartados quedan fuera.
+- `features/reporte/reportesCsv.ts`: `celdasDeValidacion` comparte tipo, unidad, fecha y coordenadas entre el reporte por Envío ID y el concentrado; `filasConcentradoValidaciones` cruza viajes, medios y envíos; `concentradoValidacionesACsv` escribe las siete columnas. La columna «Unidad que tomó la validación» muestra al dueño del viaje, no al capturista. Los seguimientos sin envío y los descartados quedan fuera.
 - El concentrado lee todas las páginas de medios del periodo y, si el detalle del tablero llega a su tope, también las de seguimientos. Si falla una página, permite reintentar sin descargar un CSV parcial. La galería conserva su límite de 2,000 medios.
 - El concentrado espera a que carguen seguimientos y envíos. «Actividad por día» espera solo los seguimientos. Si una lectura falla, se puede reintentar desde el modal sin descargar cifras incompletas.
 - Cambios compartidos de celda no alteran el CSV por Envío ID: conserva sus cuatro columnas y su orden.

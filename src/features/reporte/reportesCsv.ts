@@ -537,7 +537,7 @@ export interface FilaConcentradoValidaciones {
  * entra sólo si su seguimiento está vinculado a un envío y no está descartado; «Sin envío»
  * no es validación de ningún envío, igual que en el reporte por Shipment ID. Si el envío
  * se borró, el Shipment ID del seguimiento se conserva y económico y transportista quedan
- * vacíos. La unidad es el nombre del medio, luego el del viaje; nunca el `uid`.
+ * vacíos. La unidad es el dueño del viaje (no quien capturó); si no se puede resolver, queda vacía.
  */
 export function filasConcentradoValidaciones(
   viajes: FilaViaje[],
@@ -557,14 +557,13 @@ export function filasConcentradoValidaciones(
     const viaje = envioPorReporte.get(medio.viajeId);
     if (!viaje) continue;
     const envio = envioPorId.get(viaje.envioId);
+    const dueno = viaje.custodios[0];
     filas.push({
       envioId: viaje.envioId,
       numeroEconomico: envio?.numeroEconomico ?? '',
       lineaTransportista: envio?.lineaTransportista ?? '',
-      unidad:
-        medio.custodioNombre ||
-        viaje.custodios.find((custodio) => custodio.uid === medio.custodioUid)?.nombre ||
-        '',
+      // Dueño del viaje, no quien capturó; sin nombre resuelto queda vacío (nunca el uid).
+      unidad: dueno && dueno.nombre !== dueno.uid ? dueno.nombre : '',
       medio,
     });
   }
