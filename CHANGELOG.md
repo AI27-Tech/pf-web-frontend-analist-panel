@@ -2,6 +2,22 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:21 12:00
+
+**Resumen:** El README se actualiza al estado real de `pf-wfap-d`: tres roles con su matriz de secciones, acceso por perfil `acceso_panel`, `@ai27-tech/ui` como dependencia, CI y despliegue a Firebase Hosting.
+
+**Cambios:**
+
+- Se quita «Estado: scaffold», que ya no describe el panel, y se lista lo que hace cada sección.
+- Se reemplaza la autorización solo por `config/analistas` por el perfil `acceso_panel/{correo}` (con la lista como respaldo) y se documentan Administración y las funciones de Envíos.
+- Se corrige `@ai27-tech/ui`: ya está en `package.json` y el `.npmrc` versionado lee `GH_PACKAGES_TOKEN`.
+- Se agregan variables de entorno, scripts, CI, despliegue y ramas.
+
+**Archivos modificados:**
+
+- `README.md`
+- `CHANGELOG.md`
+
 ## 2026:12:14 12:33
 
 **Resumen:** «Reporte de envíos» pasa a ser un concentrado de validaciones: una fila por foto o audio de los envíos del periodo, con las siete columnas pedidas. Sustituye al CSV de envíos agrupados.
