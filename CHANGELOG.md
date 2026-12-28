@@ -5,11 +5,14 @@ Registro de cambios del proyecto Panel del analista. Las entradas más recientes
 ## 2026:12:28 18:05
 
 **Resumen:** H10 de la auditoría de lecturas de Echo. Las listas de números económicos y de líneas transportistas del formulario de envíos se consideran vigentes 15 minutos en vez de 5, así que se piden a la función tres veces menos. Va junto con el PR de `pf-infra-firebase` que baja el costo de cada llamada (AI27-Tech/pf-infra-firebase#43).
+
 **Cambios:**
 
-- `features/envios/FormularioEnvio.tsx`: `staleTime` de las dos consultas de 5 a 15 minutos. Un envío nuevo con una línea o un económico nuevo puede tardar hasta 15 minutos en aparecer en la lista de otra sesión que ya la tenía cargada; el campo sigue admitiendo texto libre.
-- **Verificación:** typecheck, lint, formato y 355 pruebas en verde.
-  **Archivos modificados:**
+- `features/envios/FormularioEnvio.tsx`: `staleTime` de las dos consultas de 5 a 15 minutos. Una línea nueva puede tardar hasta 15 minutos en aparecer en la lista de una sesión que ya la tenía cargada, incluida la que la registró. Un económico nuevo aparece hasta 15 minutos después de su primer reporte, porque la lista sale de reportes y no del alta. El campo sigue admitiendo texto libre.
+- **Verificación:** typecheck, lint, formato y 355 pruebas en verde. Verificado a mano contra los emuladores de Firebase.
+
+**Archivos modificados:**
+
 - `src/features/envios/FormularioEnvio.tsx`
 - `CHANGELOG.md`
 
