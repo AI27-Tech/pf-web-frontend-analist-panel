@@ -106,7 +106,7 @@ export function FormularioEnvio({
   const numerosQuery = useQuery({
     queryKey: ['envios', 'numeros-economicos'],
     queryFn: listarNumerosEconomicos,
-    staleTime: 5 * 60_000,
+    staleTime: 15 * 60_000,
     retry: 1,
   });
   const opciones = useMemo(() => numerosQuery.data ?? [], [numerosQuery.data]);
@@ -116,7 +116,7 @@ export function FormularioEnvio({
   const transportistasQuery = useQuery({
     queryKey: ['envios', 'lineas-transportistas'],
     queryFn: listarLineasTransportistas,
-    staleTime: 5 * 60_000,
+    staleTime: 15 * 60_000,
     retry: 1,
   });
   const opcionesTransportistas = useMemo(

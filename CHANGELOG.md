@@ -2,6 +2,17 @@
 
 Registro de cambios del proyecto Panel del analista. Las entradas más recientes van primero.
 
+## 2026:12:28 18:05
+
+**Resumen:** H10 de la auditoría de lecturas de Echo. Las listas de números económicos y de líneas transportistas del formulario de envíos se consideran vigentes 15 minutos en vez de 5, así que se piden a la función tres veces menos. Va junto con el PR de `pf-infra-firebase` que baja el costo de cada llamada (AI27-Tech/pf-infra-firebase#43).
+**Cambios:**
+
+- `features/envios/FormularioEnvio.tsx`: `staleTime` de las dos consultas de 5 a 15 minutos. Un envío nuevo con una línea o un económico nuevo puede tardar hasta 15 minutos en aparecer en la lista de otra sesión que ya la tenía cargada; el campo sigue admitiendo texto libre.
+- **Verificación:** typecheck, lint, formato y 355 pruebas en verde.
+  **Archivos modificados:**
+- `src/features/envios/FormularioEnvio.tsx`
+- `CHANGELOG.md`
+
 ## 2026:12:14 12:33
 
 **Resumen:** «Reporte de envíos» pasa a ser un concentrado de validaciones: una fila por foto o audio de los envíos del periodo, con las siete columnas pedidas. Sustituye al CSV de envíos agrupados.
