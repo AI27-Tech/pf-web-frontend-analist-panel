@@ -52,10 +52,10 @@ const campoBitacora = () => screen.getByLabelText('ID de la bitácora');
 const botonRegistrar = () => screen.getByRole('button', { name: /registrar checklist/i });
 
 /** Captura los tres campos de texto y elige o escribe el económico. */
-async function capturar(economico: string) {
+async function capturar(economico: string, linea = 'Transportes del Norte') {
   const usuario = userEvent.setup();
   await usuario.type(campoShipment(), SHIPMENT);
-  await usuario.type(campoLinea(), 'Transportes del Norte');
+  await usuario.type(campoLinea(), linea);
   await usuario.type(campoEconomico(), economico);
   await usuario.type(campoBitacora(), BITACORA);
   return usuario;
@@ -161,6 +161,41 @@ describe('Sección Envíos (formulario del checklist)', () => {
     expect(within(recientes).getByText(SHIPMENT)).toBeInTheDocument();
     expect(within(recientes).getByText('042')).toBeInTheDocument();
     await waitFor(() => expect(campoShipment()).toHaveFocus());
+  });
+
+  it('tras un alta con una línea nueva, vuelve a pedir la lista para que aparezca de inmediato', async () => {
+    vi.mocked(registrarEnvio).mockResolvedValue(
+      confirmado({ lineaTransportista: 'Linea Inedita' }),
+    );
+    renderizar();
+    await waitFor(() => expect(listarLineasTransportistas).toHaveBeenCalledTimes(1));
+    const usuario = await capturar('042', 'Linea Inedita');
+    await usuario.click(botonRegistrar());
+
+    expect(await screen.findByText('Envío registrado')).toBeInTheDocument();
+    await waitFor(() => expect(listarLineasTransportistas).toHaveBeenCalledTimes(2));
+  });
+
+  it('tras un alta con una línea que ya estaba en la lista, no vuelve a pedirla', async () => {
+    vi.mocked(registrarEnvio).mockResolvedValue(confirmado());
+    renderizar();
+    await waitFor(() => expect(listarLineasTransportistas).toHaveBeenCalledTimes(1));
+    const usuario = await capturar('042');
+    await usuario.click(botonRegistrar());
+
+    expect(await screen.findByText('Envío registrado')).toBeInTheDocument();
+    expect(listarLineasTransportistas).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el alta falla con una línea nueva, no vuelve a pedir la lista', async () => {
+    vi.mocked(registrarEnvio).mockResolvedValue({ ok: false, causa: 'sin-conexion' });
+    renderizar();
+    await waitFor(() => expect(listarLineasTransportistas).toHaveBeenCalledTimes(1));
+    const usuario = await capturar('042', 'Linea Inedita');
+    await usuario.click(botonRegistrar());
+
+    await waitFor(() => expect(registrarEnvio).toHaveBeenCalledTimes(1));
+    expect(listarLineasTransportistas).toHaveBeenCalledTimes(1);
   });
 
   it('un Shipment ID duplicado no se presenta como alta y conserva la captura', async () => {

@@ -1,5 +1,5 @@
 import { Alert, Button, Card, CardBody, FormField, Input } from '@ai27-tech/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
@@ -102,11 +102,12 @@ export function FormularioEnvio({
     }
   }, [enviando]);
 
+  const queryClient = useQueryClient();
   // La lista es una ayuda: si no carga, el campo sigue admitiendo texto libre.
   const numerosQuery = useQuery({
     queryKey: ['envios', 'numeros-economicos'],
     queryFn: listarNumerosEconomicos,
-    staleTime: 5 * 60_000,
+    staleTime: 15 * 60_000,
     retry: 1,
   });
   const opciones = useMemo(() => numerosQuery.data ?? [], [numerosQuery.data]);
@@ -116,7 +117,7 @@ export function FormularioEnvio({
   const transportistasQuery = useQuery({
     queryKey: ['envios', 'lineas-transportistas'],
     queryFn: listarLineasTransportistas,
-    staleTime: 5 * 60_000,
+    staleTime: 15 * 60_000,
     retry: 1,
   });
   const opcionesTransportistas = useMemo(
@@ -138,6 +139,11 @@ export function FormularioEnvio({
     setAviso(null);
   }
 
+  const transportistaNueva =
+    transportistasQuery.isSuccess &&
+    datos.lineaTransportista !== '' &&
+    !opcionesTransportistas.includes(datos.lineaTransportista);
+
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     // Un segundo envío mientras el primero está en vuelo registraría dos veces.
@@ -148,6 +154,10 @@ export function FormularioEnvio({
     try {
       const resultado = await registrarEnvio(datos);
       if (resultado.ok) {
+        // El alta ya guardó la línea en el servidor; sin esto la lista de 15 min no la mostraría.
+        if (transportistaNueva) {
+          void queryClient.invalidateQueries({ queryKey: ['envios', 'lineas-transportistas'] });
+        }
         setDatos(VACIO);
         setTocados(new Set());
         setDuplicado(null);
@@ -176,10 +186,6 @@ export function FormularioEnvio({
     datos.numeroEconomico !== '' &&
     !opciones.includes(datos.numeroEconomico);
   const sinTransportistas = transportistasQuery.isError;
-  const transportistaNueva =
-    transportistasQuery.isSuccess &&
-    datos.lineaTransportista !== '' &&
-    !opcionesTransportistas.includes(datos.lineaTransportista);
 
   return (
     <Card variant="outlined">
